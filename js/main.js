@@ -20,13 +20,19 @@
 
   /* ---------- Environment ---------- */
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The QA harness can disable the pre-roll for legacy timing tests; the
+  // deployed site leaves this flag unset and always uses the bird intro.
+  var introEnabled = window.__christmasIntro !== 'disabled';
 
   /* ---------- Element cache ---------- */
   function $(id) { return document.getElementById(id); }
   var scenes = Array.prototype.slice.call(document.querySelectorAll('.scene'));
   var sceneNames = [
     'The Arrival',
-    'The Christmas Story',
+    'The Dark Star',
+    'The Lantern Glade',
+    "The Snowman's Clearing",
+    "The Friends' Trail",
     'The Magical Winter Train',
     'The Christmas Celebration',
     'The Final Greeting'
@@ -46,8 +52,11 @@
   var fileInput = $('music-file');
   var musicNote = $('music-note');
   var stage = $('stage');
-  var tapHint = $('tap-hint');
+  var stages = Array.prototype.slice.call(document.querySelectorAll('.stage'));
   var scene2 = $('scene-2');
+  var sceneLantern = $('scene-lantern');
+  var sceneSnowman = $('scene-snowman');
+  var sceneFriends = $('scene-friends');
   var scene3 = $('scene-3');
   var trainMove = scene3.querySelector('.train-move');
   var trainFar = scene3.querySelector('.layer-far > svg');
@@ -56,6 +65,20 @@
   var trainWheels = Array.prototype.slice.call(scene3.querySelectorAll('.wheel'));
   var trainSteam = Array.prototype.slice.call(scene3.querySelectorAll('.steam'));
   var scene4 = $('scene-4');
+  var scene5 = $('scene-5');
+  var TRAIN_INDEX = scenes.findIndex(function (scene) { return scene.id === 'scene-3'; });
+  var CELEBRATION_INDEX = scenes.findIndex(function (scene) { return scene.id === 'scene-4'; });
+  var GREETING_INDEX = scenes.findIndex(function (scene) { return scene.id === 'scene-5'; });
+  var STORY_SCENE_IDS = ['scene-2', 'scene-lantern', 'scene-snowman', 'scene-friends'];
+  var STORY_INDEXES = STORY_SCENE_IDS.map(function (id) {
+    return scenes.findIndex(function (scene) { return scene.id === id; });
+  });
+  function sceneIndex(id) {
+    return scenes.findIndex(function (scene) { return scene.id === id; });
+  }
+  function isStoryScene(index) {
+    return STORY_INDEXES.indexOf(index) !== -1;
+  }
   var finale = $('finale');
   var greeting = $('greeting-text');
   var greetLines = Array.prototype.slice.call(document.querySelectorAll('[data-greet]'));
@@ -70,6 +93,11 @@
 
   var current = 0;
   var started = false;
+  // Audio permission is separate from the story clock: only the Start button
+  // (or a resume after that Start) may start playback.
+  var audioStartRequested = false;
+  var audioBlocked = false;
+  var introActive = false;
   var paused = false;
   var autoPaused = false;
   var completed = false;
@@ -112,13 +140,16 @@
     cta.textContent = label;
     ctaCallback = cb;
     cta.hidden = false;
-    // Keep the last line of the story on screen, lifted above the button.
-    if (captionText.textContent) caption.classList.add('rest');
-    if (restTitle && restTitle.textContent) restTitle.classList.add('show');
+    document.body.classList.add('cta-visible');
+    // The replay button has its own space below the greeting. Story captions
+    // are hidden in the greeting, so they never compete with this button.
+    caption.classList.remove('rest');
+    if (restTitle) restTitle.classList.remove('show');
   }
   function hideCTA() {
     cta.hidden = true;
     ctaCallback = null;
+    document.body.classList.remove('cta-visible');
     caption.classList.remove('rest');
     if (restTitle) restTitle.classList.remove('show');
   }
@@ -135,13 +166,48 @@
       d.classList.toggle('active', j === i);
       d.classList.toggle('done', j < i);
     });
-    sceneStatus.textContent = 'Scene ' + (i + 1) + ' of 5: ' + sceneNames[i];
+    sceneStatus.textContent = 'Scene ' + (i + 1) + ' of ' + scenes.length + ': ' + sceneNames[i];
+    document.body.classList.toggle('greeting-active', i === GREETING_INDEX);
+    document.body.classList.toggle('finale-active', i === GREETING_INDEX && finale.classList.contains('show'));
   }
   function updatePausedUI() {
+    var retryAudio = audioBlocked && started && !paused && !autoPaused && !completed;
     document.body.classList.toggle('paused', paused || autoPaused);
     btnPause.classList.toggle('paused', paused);
+    btnPause.classList.toggle('audio-retry', retryAudio);
     btnPause.setAttribute('aria-pressed', String(paused));
-    btnPause.setAttribute('aria-label', paused ? 'Resume experience' : 'Pause experience');
+    btnPause.setAttribute('aria-label', retryAudio ? 'Retry music' : (paused ? 'Resume experience' : 'Pause experience'));
+  }
+
+  function cancelIntro() {
+    if (!introActive) return;
+    introActive = false;
+    document.body.classList.remove('intro-active');
+    if (typeof Music.stopIntro === 'function') Music.stopIntro();
+    if (started && !completed) {
+      btnPause.hidden = false;
+      btnSkip.hidden = false;
+    }
+  }
+
+  function completeIntro() {
+    if (!introActive) return;
+    introActive = false;
+    document.body.classList.remove('intro-active');
+    btnPause.hidden = completed;
+    btnSkip.hidden = completed;
+    // The first story frame and the audible song now begin together.
+    renderAt(0);
+    if (pendingReplacement && Music.trackReady()) {
+      // A file chosen before Start may have finished loading during the chirp.
+      musicReady(pendingReplacement.source);
+    } else {
+      if (!pendingReplacement && Music.trackReady() && !Music.isPlaying() && !Music.isPlayPending() && !audioBlocked) {
+        Music.play();
+      }
+      startClock();
+    }
+    updatePausedUI();
   }
 
   /* ---------- Stars ---------- */
@@ -166,96 +232,162 @@
     });
   }
 
-  /* ---------- Scene 2: story ----------
-     The original 16 captions (304 words) are retained. Their start times
-     are distributed by word count across the 116-second story section,
-     giving a comfortable interactive reading pace of about 157 wpm. */
-  var storyChapters = [
-    'The dark star', 'The dark star', 'The dark star',
-    'A tiny lantern', 'A tiny lantern',
-    'The waiting snowman', 'The waiting snowman',
-    'A song about home', '“Wait for me!”',
-    'The lost traveller', 'The lost traveller',
-    'No one walks alone', 'One small light',
-    'The light that was shared', 'The village remembers',
-    'The meaning of Christmas'
-  ];
+  /* ---------- Story chapters ----------
+     Twenty beats now move through four distinct locations. Their start
+     times remain word-weighted across the same 116-second story section,
+     so adding scenes does not change the committed track's total length. */
+  var chapterTitles = {
+    forest: 'The dark star',
+    glade: 'The lantern glade',
+    clearing: "The snowman's clearing",
+    trail: "The friends' trail"
+  };
+
+  function revealChar(id) {
+    var el = $(id);
+    if (el) el.classList.add('in');
+  }
 
   var beats = [
     {
+      scene: 'scene-2', chapter: 'forest',
       text: 'In a forest wrapped in snow, there lived a little fox named Lumi, who had never seen the village’s great Christmas tree.',
-      setup: function () { charFox.classList.add('in'); }
+      setup: function () { revealChar('char-fox'); }
     },
     {
+      scene: 'scene-2', chapter: 'forest',
       text: 'Every Christmas Eve its star shone over the forest. But this year, the star had gone dark.',
       setup: function () {}
     },
     {
+      scene: 'scene-2', chapter: 'forest',
       text: 'So Lumi set out through the snow, carrying nothing but a question: how does one small fox bring back the light?',
       setup: function () { scene2.classList.add('walking'); }
     },
     {
+      scene: 'scene-lantern', chapter: 'glade',
       text: 'Halfway through the forest, Lumi found a tiny lantern glowing in the snow, left behind by a traveller long ago.',
       setup: function () {
-        charLantern.classList.add('in');
-        scene2.classList.remove('walking');
+        revealChar('glade-fox');
+        revealChar('glade-lantern');
+        sceneLantern.classList.add('discovered');
       }
     },
     {
+      scene: 'scene-lantern', chapter: 'glade',
       text: 'It was small. It was fragile. But it was warm. And sometimes, that is enough.',
-      setup: function () { scene2.classList.add('beat-5'); }
+      setup: function () { sceneLantern.classList.add('glowing'); }
     },
     {
+      scene: 'scene-lantern', chapter: 'glade',
+      text: 'Bright silver sparks danced across the frozen stream.',
+      setup: function () { sceneLantern.classList.add('glowing'); }
+    },
+    {
+      scene: 'scene-snowman', chapter: 'clearing',
       text: 'Deep in the pines, Lumi met a snowman who had stood watch all winter, hoping that someone would come.',
-      setup: function () { charSnowman.classList.add('in'); }
+      setup: function () {
+        revealChar('clearing-fox');
+        revealChar('clearing-snowman');
+        sceneSnowman.classList.add('met');
+      }
     },
     {
+      scene: 'scene-snowman', chapter: 'clearing',
       text: '“The star is dark,” said the snowman. “Will the village still celebrate?” Lumi smiled. “Then we shall bring the light to them.”',
-      setup: function () {}
+      setup: function () { sceneSnowman.classList.add('talking'); }
     },
     {
+      scene: 'scene-snowman', chapter: 'clearing',
       text: 'A tiny bird landed on the snowman’s hat and sang the sweetest winter song, a song about home.',
-      setup: function () { charBird.classList.add('in'); }
+      setup: function () {
+        revealChar('clearing-bird');
+        sceneSnowman.classList.add('singing');
+      }
     },
     {
+      scene: 'scene-snowman', chapter: 'clearing',
+      text: 'The snowman kindly shared his scarf with everyone.',
+      setup: function () {
+        revealChar('clearing-lantern');
+        sceneSnowman.classList.add('together');
+      }
+    },
+    {
+      scene: 'scene-snowman', chapter: 'clearing',
       text: 'A little bunny hopped out of the snow. “Wait for me!” For some journeys are better together.',
-      setup: function () { charBunny.classList.add('in'); }
+      setup: function () {
+        revealChar('clearing-bunny');
+        sceneSnowman.classList.add('together');
+      }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'Then came a traveller who had lost their way, cold, tired, and far from home.',
-      setup: function () { charTraveller.classList.add('in'); }
+      setup: function () {
+        revealChar('trail-fox');
+        revealChar('trail-traveller');
+        sceneFriends.classList.add('arrived');
+      }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
       text: '“I followed a light that kept fading,” the traveller whispered. “I don’t think I’ll make it home for Christmas.”',
-      setup: function () {}
+      setup: function () { sceneFriends.classList.add('listening'); }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
+      text: 'The owl drew a map through the snow.',
+      setup: function () {
+        revealChar('trail-owl');
+        sceneFriends.classList.add('listening');
+      }
+    },
+    {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'Lumi held up the lantern. “Then walk with us. No one should walk alone in the dark.”',
       setup: function () {
-        charTraveller.classList.add('happy');
-        charLantern.classList.add('shared');
-        scene2.classList.add('beat-12');
+        revealChar('trail-snowman');
+        revealChar('trail-bird');
+        revealChar('trail-bunny');
+        revealChar('trail-lantern');
+        revealChar('trail-traveller');
+        var traveller = $('trail-traveller');
+        if (traveller) traveller.classList.add('happy');
+        sceneFriends.classList.add('together');
       }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'So they walked on, the fox, the snowman, the bird, the bunny, and the traveller, sharing one small light.',
-      setup: function () { scene2.classList.add('walking'); }
+      setup: function () { sceneFriends.classList.add('walking', 'together'); }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'The light grew brighter, not because the lantern had changed, but because it was shared. High above, a little owl smiled.',
       setup: function () {
-        scene2.classList.remove('walking');
-        charOwl.classList.add('in');
-        scene2.classList.add('beat-14');
+        sceneFriends.classList.remove('walking');
+        sceneFriends.classList.add('glowing');
+        revealChar('trail-owl');
       }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'From the hill, the village saw the light coming, and remembered that Christmas was never about the star. It was about each other.',
-      setup: function () {}
+      setup: function () { sceneFriends.classList.add('home'); }
     },
     {
+      scene: 'scene-friends', chapter: 'trail',
+      text: 'The conductor lifted the lantern toward the village.',
+      setup: function () {
+        revealChar('trail-conductor');
+        sceneFriends.classList.add('home');
+      }
+    },
+    {
+      scene: 'scene-friends', chapter: 'trail',
       text: 'Sometimes the smallest light makes the darkest journey brighter. And the greatest gift is simply being there for someone.',
-      setup: function () {}
+      setup: function () { sceneFriends.classList.add('home', 'glowing'); }
     }
   ];
 
@@ -269,27 +401,30 @@
   });
 
   function showBeat(i) {
+    var beat = beats[i];
+    var target = sceneIndex(beat.scene);
+    if (current !== target) goToScene(target);
+    // Scene cleanup resets the beat cursor; set it after entering a new
+    // chapter so the next tap advances from this beat, not back to beat 1.
     beatIndex = i;
-    if (current !== 1) goToScene(1);
-    showCaption(beats[i].text);
-    beats[i].setup();
-    if (restTitle && storyChapters[i]) restTitle.textContent = storyChapters[i];
+    showCaption(beat.text);
+    beat.setup();
+    if (restTitle) restTitle.textContent = chapterTitles[beat.chapter] || '';
   }
 
-  /* ---------- Scene 3: train ---------- */
+  /* ---------- Scene 6: train ---------- */
   function enterTrain() {
     scene3.classList.add('running');
     if (restTitle) restTitle.textContent = 'The winter train';
-    // Reduced-motion visitors choose the pace instead of waiting for a
-    // moving train. The same absolute seek is used by the button.
-    if (reducedMotion) showCTA('Continue', function () { seekTo(TRAIN_END); });
+    // The transparent scene stage lets reduced-motion visitors move on by
+    // tapping, without another full-size action button.
   }
 
   /* ---------- Scene 4: celebration ---------- */
   function enterCelebration() {
     scene4.classList.add('celebration-on');
     if (restTitle) restTitle.textContent = 'The light comes home';
-    if (reducedMotion) showCTA('Continue', function () { seekTo(CELEBRATION_END); });
+    // As with the train, tapping the scene advances in reduced-motion mode.
   }
 
   /* ---------- Scene 5: greeting ---------- */
@@ -325,6 +460,10 @@
   function showFinale() {
     var wasShown = finale.classList.contains('show');
     finale.classList.add('show');
+    hideCaption();
+    document.body.classList.add('finale-active');
+    if (restTitle) restTitle.classList.remove('show');
+    if (reducedMotion) showCTA('Experience Again', replay);
     greetIndex = greetLines.length;
     scrollGreetingToEnd();
     if (!wasShown && !finaleBurst) {
@@ -343,7 +482,11 @@
   }
   function enterGreeting() {
     greetIndex = 0;
-    if (restTitle) restTitle.textContent = 'A wish for you';
+    hideCaption();
+    if (restTitle) {
+      restTitle.textContent = 'A wish for you';
+      restTitle.classList.remove('show');
+    }
   }
 
   /* ---------- Continuous train animation timing ----------
@@ -357,7 +500,7 @@
     el.style.animationDelay = ((originalDelay - elapsed) * scale) + 's';
   }
   function syncContinuousAnimations() {
-    if (current !== 2 || !scene3.classList.contains('running')) return;
+    if (current !== TRAIN_INDEX || !scene3.classList.contains('running')) return;
     var duration = Music.getDuration();
     var scale = duration ? duration / REFERENCE_DURATION : 1;
     var elapsed = Math.max(0, timelineTime - STORY_END);
@@ -382,30 +525,40 @@
   }
 
   /* ---------- Scene management ---------- */
+  var storyDynamicClasses = [
+    'walking', 'beat-5', 'beat-12', 'beat-14', 'discovered', 'glowing',
+    'met', 'talking', 'singing', 'together', 'arrived', 'listening', 'home'
+  ];
+
+  function resetStoryScene(scene) {
+    if (!scene) return;
+    scene.classList.remove.apply(scene.classList, storyDynamicClasses);
+    scene.querySelectorAll('.char').forEach(function (el) {
+      el.classList.remove('in', 'happy', 'shared');
+    });
+  }
+
   function cleanupScene(i) {
+    var scene = scenes[i];
     hideCaption();
     hideCTA();
     captionText.textContent = '';
-    if (i === 1) {
+    if (!scene) return;
+    if (isStoryScene(i)) {
       beatIndex = -1;
-      scene2.classList.remove('beat-5', 'beat-12', 'beat-14', 'walking');
-      [charFox, charSnowman, charBird, charTraveller, charLantern, charBunny, charOwl].forEach(function (el) {
-        el.classList.remove('in');
-      });
-      charTraveller.classList.remove('happy');
-      charLantern.classList.remove('shared');
+      resetStoryScene(scene);
     }
-    if (i === 2) {
-      scene3.classList.remove('running');
+    if (scene.id === 'scene-3') {
+      scene.classList.remove('running');
       clearContinuousAnimations();
     }
-    if (i === 3) {
-      scene4.classList.remove('celebration-on');
-      scene4.querySelectorAll('.orn.lit, .tree-star.lit').forEach(function (el) {
+    if (scene.id === 'scene-4') {
+      scene.classList.remove('celebration-on', 'friends-dance', 'village-glow');
+      scene.querySelectorAll('.orn.lit, .tree-star.lit').forEach(function (el) {
         el.classList.remove('lit');
       });
     }
-    if (i === 4) {
+    if (scene.id === 'scene-5') {
       greetLines.forEach(function (line) { line.classList.remove('in', 'instant'); });
       finale.classList.remove('show');
       finaleBurst = false;
@@ -413,46 +566,46 @@
     }
   }
 
-  var skipLabels = {
-    1: 'Skip story',
-    2: 'Skip train ride',
-    3: 'Skip celebration',
-    4: 'Skip to the end'
-  };
+  function skipLabel(i) {
+    if (isStoryScene(i)) return 'Skip chapter';
+    if (i === TRAIN_INDEX) return 'Skip train ride';
+    if (i === CELEBRATION_INDEX) return 'Skip celebration';
+    if (i === GREETING_INDEX) return 'Skip to the end';
+    return 'Skip';
+  }
 
   function goToScene(i) {
+    if (i < 0 || i >= scenes.length) return;
     if (current !== i) {
       cleanupScene(current);
       current = i;
       scenes.forEach(function (scene, j) {
         scene.classList.toggle('active', j === i);
       });
-      var enter = [null, null, enterTrain, enterCelebration, enterGreeting][i];
-      if (enter) enter();
+      if (i === TRAIN_INDEX) enterTrain();
+      else if (i === CELEBRATION_INDEX) enterCelebration();
+      else if (i === GREETING_INDEX) enterGreeting();
       var heading = scenes[i].querySelector('[tabindex="-1"]');
       if (heading) heading.focus({ preventScroll: true });
     }
     updateProgress(i);
-    btnSkip.setAttribute('aria-label', (skipLabels[i] || 'Skip') + ' — go to next scene');
+    btnSkip.setAttribute('aria-label', skipLabel(i) + ' — go to next scene');
   }
 
   function resetVisuals() {
     hideCaption();
     hideCTA();
     captionText.textContent = '';
-    scenes.forEach(function (scene) { scene.classList.remove('active'); });
+    scenes.forEach(function (scene, i) {
+      scene.classList.remove('active');
+      if (isStoryScene(i)) resetStoryScene(scene);
+    });
     current = 0;
     scenes[0].classList.add('active');
     updateProgress(0);
-    scene2.classList.remove('beat-5', 'beat-12', 'beat-14', 'walking');
-    [charFox, charSnowman, charBird, charTraveller, charLantern, charBunny, charOwl].forEach(function (el) {
-      el.classList.remove('in');
-    });
-    charTraveller.classList.remove('happy');
-    charLantern.classList.remove('shared');
     scene3.classList.remove('running');
     clearContinuousAnimations();
-    scene4.classList.remove('celebration-on');
+    scene4.classList.remove('celebration-on', 'friends-dance', 'village-glow');
     scene4.querySelectorAll('.orn.lit, .tree-star.lit').forEach(function (el) {
       el.classList.remove('lit');
     });
@@ -482,18 +635,18 @@
       add(beat.at, 1, function () { showBeat(i); });
     });
 
-    // Scene changes happen before captions at the same timestamp.
-    add(STORY_END, 0, function () { goToScene(2); });
-    add(STORY_END + 1.5, 2, function () {
-      showCaption('Far away, a winter train raced through the snow — carrying everyone home for Christmas.');
+    // Major scene changes happen before captions at the same timestamp.
+    add(STORY_END, 0, function () { goToScene(TRAIN_INDEX); });
+    add(STORY_END + 0.8, 2, function () {
+      showCaption('The conductor called, “Next stop: the village!”');
     });
-    add(STORY_END + 6.2, 2, function () {
-      showCaption('Some journeys are remembered not because of where they take us, but because of the wonder we find along the way.');
+    add(STORY_END + 4.0, 2, function () {
+      showCaption('Outside, the frozen hills became a ribbon of silver.');
     });
-    add(TRAIN_END - 3.0, 2, function () {
-      showCTA('Continue', function () { seekTo(TRAIN_END); });
+    add(STORY_END + 7.0, 2, function () {
+      showCaption('Inside, the friends shared stories from their journey.');
     });
-    add(TRAIN_END, 0, function () { goToScene(3); });
+    add(TRAIN_END, 0, function () { goToScene(CELEBRATION_INDEX); });
 
     // Celebration effects are tied to the same reference clock as the text.
     var orns = scene4.querySelectorAll('.orn');
@@ -507,16 +660,18 @@
     add(TRAIN_END + 0.9, 2, function () {
       showCaption('The friends reached the village — and shared their little light with the dark tree.');
     });
-    add(TRAIN_END + 4.0, 2, function () {
-      showCaption('And one by one, its branches began to glow… brighter than any star had ever shone.');
+    add(TRAIN_END + 3.8, 2, function () {
+      showCaption('The bunny danced while the owl guided everyone to their places.');
     });
-    add(TRAIN_END + 7.2, 2, function () {
+    add(TRAIN_END + 4.8, 2, function () { scene4.classList.add('friends-dance'); });
+    add(TRAIN_END + 6.8, 2, function () {
+      showCaption('One by one, its branches began to glow… brighter than any star had ever shone.');
+    });
+    add(TRAIN_END + 7.8, 2, function () { scene4.classList.add('village-glow'); });
+    add(TRAIN_END + 8.8, 2, function () {
       showCaption('No one walked alone, and no light was wasted. That is how Christmas found its way back.');
     });
-    add(CELEBRATION_END - 3.0, 2, function () {
-      showCTA('Continue', function () { seekTo(CELEBRATION_END); });
-    });
-    add(CELEBRATION_END, 0, function () { goToScene(4); });
+    add(CELEBRATION_END, 0, function () { goToScene(GREETING_INDEX); });
 
     // Preserve every greeting word. Word-weighted cue times leave the
     // longer wishes more time while the short lines remain brief.
@@ -570,7 +725,7 @@
   function currentTimelineTime() {
     // The ended event is normally sufficient, but media state is a safe
     // fallback if a browser delivers the event late or not at all.
-    if (Music.hasEnded() && !reducedMotion) return REFERENCE_DURATION;
+    if (Music.hasEnded()) return REFERENCE_DURATION;
     var duration = Music.getDuration();
     if (Music.trackReady() && Music.isPlaying() && duration) {
       // Music.getCurrentTime() reads the HTMLAudioElement's audio.currentTime.
@@ -604,7 +759,7 @@
     return fallbackNow();
   }
   function startClock() {
-    if (clockRunning || pendingReplacement || !started || paused || autoPaused || reducedMotion || completed) return;
+    if (clockRunning || pendingReplacement || introActive || !started || paused || autoPaused || completed) return;
     resetFallback(timelineTime);
     clockRunning = true;
     clockTimer = setInterval(tick, 50);
@@ -616,7 +771,7 @@
     clockTimer = null;
   }
   function tick() {
-    if (!clockRunning || paused || autoPaused || reducedMotion || completed) return;
+    if (!clockRunning || introActive || paused || autoPaused || completed) return;
     var time = currentTimelineTime();
     if (!isFinite(time)) return;
     if (time < timelineTime - 0.35) {
@@ -644,7 +799,7 @@
   }
 
   function seekTo(time) {
-    if (!started) return;
+    if (!started || introActive) return;
     time = clampTime(time);
     if (pendingReplacement) {
       // Keep the requested position with the loading track. The ready
@@ -669,37 +824,55 @@
       completeJourney(true);
       return;
     }
-    if (!paused && !autoPaused && !reducedMotion) startClock();
+    if (!paused && !autoPaused) startClock();
   }
 
   /* ---------- Advance / skip / replay ---------- */
   function advance() {
-    if (current === 1) {
+    if (isStoryScene(current)) {
       var next = beatIndex + 1;
       if (next < beats.length) seekTo(beats[next].at);
       else seekTo(STORY_END);
-    } else if (current === 2) {
+    } else if (current === TRAIN_INDEX) {
       seekTo(TRAIN_END);
-    } else if (current === 3) {
+    } else if (current === CELEBRATION_INDEX) {
       seekTo(CELEBRATION_END);
-    } else if (current === 4) {
+    } else if (current === GREETING_INDEX) {
       if (greetIndex < greetingTimes.length) seekTo(greetingTimes[greetIndex]);
       else if (!finale.classList.contains('show')) seekTo(FINALE_AT);
       else if (cta.hidden) seekTo(REPLAY_CTA_AT);
     }
   }
   function skip() {
-    if (current === 1) seekTo(STORY_END);
-    else if (current === 2) seekTo(TRAIN_END);
-    else if (current === 3) seekTo(CELEBRATION_END);
-    else if (current === 4) {
+    if (isStoryScene(current)) {
+      // Skip only the current chapter, then let the visitor continue into
+      // the next new location instead of jumping over the whole story.
+      var nextScene = null;
+      for (var i = 0; i < STORY_INDEXES.length; i++) {
+        if (STORY_INDEXES[i] > current) { nextScene = STORY_INDEXES[i]; break; }
+      }
+      if (nextScene !== null) {
+        for (var j = 0; j < beats.length; j++) {
+          if (sceneIndex(beats[j].scene) === nextScene) {
+            seekTo(beats[j].at);
+            return;
+          }
+        }
+      }
+      seekTo(STORY_END);
+    } else if (current === TRAIN_INDEX) seekTo(TRAIN_END);
+    else if (current === CELEBRATION_INDEX) seekTo(CELEBRATION_END);
+    else if (current === GREETING_INDEX) {
       seekTo(REFERENCE_DURATION);
       revealAll();
     }
   }
   function replay() {
+    cancelIntro();
     stopClock();
     started = false;
+    audioStartRequested = false;
+    audioBlocked = false;
     paused = false;
     autoPaused = false;
     completed = false;
@@ -712,28 +885,35 @@
     timelineTime = 0;
     resetFallback(0);
     resetVisuals();
-    tapHint.classList.remove('hide');
   }
 
   /* ---------- Pause / resume ---------- */
   function setPaused(p) {
     if (!started || completed || p === paused) return;
+    if (p && introActive) cancelIntro();
     if (p) {
       if (clockRunning) tick();
       if (completed) return;
       paused = true;
+      audioBlocked = false;
       updatePausedUI();
       stopClock();
       Snow.stop();
       Music.pause();
     } else {
       paused = false;
+      audioBlocked = false;
       if (pendingReplacement) {
-        pendingReplacement.shouldPlay = started && !autoPaused && !completed;
+        pendingReplacement.shouldPlay = started && audioStartRequested && !paused && !autoPaused && !completed;
       }
       updatePausedUI();
       if (!reducedMotion) Snow.start();
-      if (Music.trackReady() && !Music.hasEnded()) Music.resume();
+      if (audioStartRequested && !Music.hasEnded()) {
+        // Resume is a tap too. If the source is still buffering, queue it in
+        // this gesture instead of waiting for a later canplay callback.
+        if (Music.trackReady() && !pendingReplacement) Music.resume();
+        else Music.playFromGesture();
+      }
       resetFallback(timelineTime);
       startClock();
     }
@@ -743,11 +923,33 @@
   btnBegin.addEventListener('click', function () {
     if (started) return;
     started = true;
+    audioStartRequested = true;
+    audioBlocked = false;
     completed = false;
+    if (pendingReplacement) {
+      // A file chosen before Start may still be loading. Start authorizes
+      // that pending file as well, rather than leaving it silent forever.
+      pendingReplacement.shouldPlay = !paused && !autoPaused && !completed;
+    }
+    if (introEnabled && typeof Music.playIntroFromGesture === 'function') {
+      introActive = true;
+      document.body.classList.add('intro-active');
+      btnPause.hidden = true;
+      btnSkip.hidden = true;
+      // This starts the song silently in the same gesture as the chirp. The
+      // audio manager rewinds and reveals it when the intro ends.
+      Music.playIntroFromGesture();
+      updatePausedUI();
+      return;
+    }
     btnPause.hidden = false;
     btnSkip.hidden = false;
     renderAt(0);
-    Music.play(); // no-op if no track; never throws
+    // Call play() synchronously in the Start gesture, even if the MP3 or a
+    // visitor-selected blob is still buffering. Android may otherwise reject
+    // the later canplay callback as playback without user activation.
+    Music.playFromGesture();
+    updatePausedUI();
     startClock();
   });
 
@@ -765,15 +967,21 @@
   fileInput.addEventListener('change', function () {
     var f = fileInput.files && fileInput.files[0];
     if (!f) return;
-    if (started && clockRunning && !paused && !autoPaused && !reducedMotion) tick();
+    if (introActive) cancelIntro();
+    audioBlocked = false;
+    if (started && clockRunning && !paused && !autoPaused) tick();
     var progress = started ? timelineTime / REFERENCE_DURATION : 0;
     pendingReplacement = {
       progress: progress,
-      shouldPlay: started && !paused && !autoPaused && !completed
+      shouldPlay: started && audioStartRequested && !paused && !autoPaused && !completed
     };
     stopClock();
     var source = Music.setSourceFromFile(f);
     if (pendingReplacement) pendingReplacement.source = source;
+    // The file-picker change is another explicit gesture. Queue playback now,
+    // rather than waiting for canplay on Android. Before Start shouldPlay is
+    // false, so choosing a file still cannot autoplay music.
+    if (pendingReplacement && pendingReplacement.shouldPlay) Music.playFromGesture();
     musicNote.hidden = true;
     showToast('♪ Loading your music…');
   });
@@ -782,10 +990,15 @@
     var replacement = pendingReplacement;
     // Ignore a canplay from a track that has already been replaced.
     if (replacement && replacement.source && source && source !== replacement.source) return;
+    // Keep the pre-roll pending. completeIntro() will finalize it after the
+    // chirp, preserving a file that was chosen before Start.
+    if (introActive) return;
     pendingReplacement = null;
     musicNote.hidden = true;
     var duration = Music.getDuration();
-    if (!started) return;
+    // A ready event is not a user gesture. It may continue a playback that
+    // was explicitly requested by Start, but it must never start audio alone.
+    if (!started || !audioStartRequested) return;
 
     if (replacement) {
       // Preserve fractional journey progress, then map it onto the new
@@ -797,28 +1010,44 @@
       resetFallback(target);
       if (target >= REFERENCE_DURATION) completeJourney(true);
       else if (replacement.shouldPlay && !paused && !autoPaused && !completed) {
-        Music.play();
+        if (!Music.isPlaying() && !Music.isPlayPending()) Music.play();
         startClock();
       }
     } else {
       // The default file may finish loading after Begin. Join it at the
       // current fallback position rather than restarting the story.
-      if (duration && timelineTime > 0.05 && !Music.isPlaying()) {
+      if (duration && timelineTime > 0.05 && !Music.isPlaying() && !Music.isPlayPending()) {
         seeking = true;
         Music.seek(timelineTime * duration / REFERENCE_DURATION);
         seeking = false;
       }
       resetFallback(timelineTime);
       if (!paused && !autoPaused && !completed) {
-        if (!Music.isPlaying()) Music.play();
+        if (!Music.isPlaying() && !Music.isPlayPending()) Music.play();
         startClock();
       }
     }
-    showToast('♪ Music ready');
+    if (!audioBlocked) showToast('♪ Music ready');
   }
   Music.on('ready', musicReady);
+  Music.on('introend', completeIntro);
+  Music.on('blocked', function (source) {
+    if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
+    if (!started || !audioStartRequested || paused || autoPaused || completed) return;
+    audioBlocked = true;
+    updatePausedUI();
+    showToast('Tap the play button to retry the music.');
+  });
+  Music.on('playing', function (source) {
+    if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
+    if (!started || !audioStartRequested) return;
+    audioBlocked = false;
+    updatePausedUI();
+  });
   Music.on('missing', function (source) {
     if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
+    audioBlocked = false;
+    updatePausedUI();
     musicNote.hidden = false;
     pendingReplacement = null;
     if (started && !paused && !autoPaused && !completed) {
@@ -829,6 +1058,8 @@
   Music.on('error', function (source) {
     // A rejected play() from the old track must not cancel a new file.
     if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
+    audioBlocked = false;
+    updatePausedUI();
     pendingReplacement = null;
     showToast('That file could not be played.');
     if (started && !paused && !autoPaused && !completed) {
@@ -837,10 +1068,11 @@
     }
   });
   Music.on('timeupdate', function () {
-    if (started && clockRunning && !paused && !autoPaused && !reducedMotion && !seeking) tick();
+    if (started && clockRunning && !paused && !autoPaused && !seeking) tick();
   });
-  Music.on('durationchange', function () {
-    if (!started) return;
+  Music.on('durationchange', function (source) {
+    if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
+    if (!started || introActive) return;
     // Metadata can arrive after canplay. Rebase the fallback and let the
     // next audio tick join the new duration without a visual jump.
     resetFallback(timelineTime);
@@ -848,25 +1080,35 @@
   });
   Music.on('ended', function (source) {
     if (pendingReplacement && pendingReplacement.source && source && source !== pendingReplacement.source) return;
-    if (!started || reducedMotion || paused || autoPaused || completed) return;
+    if (!started || introActive || paused || autoPaused || completed) return;
     stopClock();
     completeJourney();
   });
 
-  btnPause.addEventListener('click', function () { setPaused(!paused); });
+  btnPause.addEventListener('click', function () {
+    if (audioBlocked && started && !paused && !autoPaused && !completed) {
+      // This is a new user gesture, so it is safe to retry even if Android
+      // rejected the original Start or file-picker request.
+      audioBlocked = false;
+      updatePausedUI();
+      if (pendingReplacement) pendingReplacement.shouldPlay = true;
+      if (!Music.playFromGesture()) showToast('Music is unavailable. Choose another file.');
+      startClock();
+      return;
+    }
+    setPaused(!paused);
+  });
   btnSkip.addEventListener('click', skip);
   cta.addEventListener('click', function () { if (ctaCallback) ctaCallback(); });
 
-  stage.addEventListener('click', function () {
-    tapHint.classList.add('hide');
-    advance();
-  });
-  stage.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      tapHint.classList.add('hide');
-      advance();
-    }
+  stages.forEach(function (stageEl) {
+    stageEl.addEventListener('click', function () { advance(); });
+    stageEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        advance();
+      }
+    });
   });
   // The greeting has no stage element; make its text tappable too.
   greeting.addEventListener('click', function (e) {
@@ -895,6 +1137,7 @@
     // while the visitor (or the journey) has explicitly paused everything.
     if (!document.hidden && (paused || autoPaused)) Snow.stop();
     if (document.hidden) {
+      if (introActive) cancelIntro();
       if (!paused && started && !autoPaused && !completed) {
         if (clockRunning) tick();
         if (completed) return;
@@ -909,7 +1152,7 @@
       updatePausedUI();
       if (started && !paused && !completed) {
         if (!reducedMotion) Snow.start();
-        if (Music.trackReady() && !Music.hasEnded()) Music.resume();
+        if (audioStartRequested && Music.trackReady() && !Music.hasEnded()) Music.resume();
         resetFallback(timelineTime);
         startClock();
       }
@@ -930,6 +1173,7 @@
   }
 
   /* ---------- Init ---------- */
+  document.body.classList.toggle('reduced-motion', reducedMotion);
   Snow.init($('snow'));
   Snow.setReducedMotion(reducedMotion);
   if (!reducedMotion) Snow.start();

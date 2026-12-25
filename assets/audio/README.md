@@ -17,13 +17,25 @@ assets/audio/snowman.mp3
 | Length | 172.269 seconds (2:52.269), measured by decoding the committed MP3 |
 | Loudness | even and mastered; fades in over the first two seconds and out at the end |
 
+## Start pre-roll
+
+`assets/audio/birds-chirp.wav` is a small, original synthesized bird-chirp
+effect (about 1.55 seconds). It is played only as part of the explicit **Start**
+gesture. The song is authorized silently during that gesture, then rewinds and
+fades in when the chirp ends, so the first story frame and the song begin
+together. The post-chirp handoff issues a fresh playback request after the
+rewind so a pending Android `play()` request cannot leave the song paused.
+The same pre-roll is used after **Experience Again** followed by a new
+**Start**. The sound button mutes both the chirp and the song. Neither audio
+file is cached by the service worker.
+
 The track plays **once**; it does not loop. The journey uses the MP3's
-`audio.currentTime` as its master clock for the complete five-scene
+`audio.currentTime` as its master clock for the complete eight-scene
 experience. The reference timeline is:
 
 | Reference time | Scene / effect |
 |---|---|
-| 0–116 s | The 16-beat, 304-word Christmas story and its character/glow changes |
+| 0–116 s | The 20-beat, 336-word Christmas story across four locations and its character/glow changes |
 | 116–128 s | The magical winter train and its captions |
 | 128–140 s | The celebration, captions, ornaments and tree star |
 | 140–172.269 s | The unchanged greeting, finale and **Experience Again** button |
@@ -51,19 +63,20 @@ use.
 
 1. Choose an audio file **you are legally allowed to publish**.
 2. Replace the file at `assets/audio/snowman.mp3` (exact name, lowercase).
-3. Commit, redeploy and hard-refresh the site. Music will start when the
-   visitor taps **“Begin the Journey”** (browsers require a user gesture
-   before audio). The new file's duration is detected automatically and the
+3. Commit, redeploy and hard-refresh the site. Music will start only when the
+   visitor taps **“Start”** (browsers require a user gesture before audio).
+   The new file's duration is detected automatically and the
    whole timeline is scaled proportionally; no timeline edit is needed for a
    replacement track.
 
 ## Alternative: visitors can add their own music
 
 Every visitor can tap the **music-note button** (top-right) and pick an audio
-file from their own device. It plays immediately for them — nothing is uploaded
-anywhere; the file stays on their device. If the journey is already running,
-the new file joins at the same fractional position and is time-fitted to that
-position rather than restarting the story.
+file from their own device. Nothing is uploaded anywhere; the file stays on
+their device. Choosing a file never starts playback by itself: **Start** is
+still required. If the journey is already running after Start, the new file
+joins at the same fractional position and is time-fitted to that position
+rather than restarting the story.
 
 ## Timeline integration
 
@@ -72,7 +85,9 @@ position rather than restarting the story.
 playback seconds to reference seconds with `referenceTime = currentTime ×
 172.269 / duration`; seeking uses the inverse mapping. The `timeupdate`,
 `seeked`, `durationchange`, and `ended` events are forwarded for integrations
-and tests. Audio is never cached by the service worker.
+and tests. Source-aware events such as `ready`, `error`, `durationchange`,
+and `ended` are ignored when they belong to a track that has already been
+replaced. Audio is never cached by the service worker.
 
 ## Hosting the file elsewhere
 

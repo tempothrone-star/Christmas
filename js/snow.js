@@ -164,10 +164,18 @@
     }
     resize();
     var resizeTimer = null;
-    window.addEventListener('resize', function () {
+    function scheduleResize() {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(resize, 120);
-    });
+    }
+    // Android fires resize for address-bar changes and orientation changes;
+    // visualViewport also covers browsers that report those separately.
+    window.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    window.addEventListener('pageshow', scheduleResize);
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      window.visualViewport.addEventListener('resize', scheduleResize);
+    }
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         stop();

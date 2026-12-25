@@ -21,7 +21,7 @@ console.log('--- A. snowman.mp3 is present (the repo as it is now) ---');
   check('“music not found” hint stays hidden', $('music-note').hidden === true);
 
   $('btn-begin').click(); await settle(300);
-  check('Begin the Journey starts the music exactly once', b.audios[0].paused === false && plays(b) === 1, b.log.join(' | '));
+  check('Start starts the music exactly once', b.audios[0].paused === false && plays(b) === 1, b.log.join(' | '));
   // Fade timing is asserted to the millisecond in fade-test.mjs (fake clock); here we only
   // check that a fade-out/in transition was actually requested and is in progress.
   check('a fade-in was requested (volume starts below target and is rising)', b.audios[0].volume >= 0 && b.audios[0].volume <= 0.8 && b.window.Music.isMuted() === false, 'vol=' + b.audios[0].volume);
@@ -73,7 +73,7 @@ console.log('--- C. snowman.mp3 is missing (must still work gracefully) ---');
   check('hint explains how to add music', $('music-note').textContent.includes('tap the music note above'));
   let threw = false;
   try { $('btn-begin').click(); await settle(200); } catch (e) { threw = true; }
-  check('Begin the Journey does not throw without music', !threw);
+  check('Start does not throw without music', !threw);
   check('story starts anyway (scene 2 active)', activeScene(b) === 1);
   check('music never tried to play', plays(b) === 0);
   // the fallback promise in the hint: a visitor can still add their own file
@@ -105,8 +105,13 @@ console.log('--- E. browser blocks playback (autoplay policy) ---');
   let threw = false;
   try { $('btn-begin').click(); await settle(200); } catch (e) { threw = true; }
   check('no crash when play() is rejected', !threw);
-  check('“could not be played” toast is shown', $('toast').classList.contains('show') && $('toast').textContent.includes('could not be played'));
+  check('a blocked gesture offers an explicit retry instead of a file error', $('toast').classList.contains('show') && $('toast').textContent.includes('retry the music'));
+  check('retry control is exposed', $('btn-pause').getAttribute('aria-label') === 'Retry music' && $('btn-pause').classList.contains('audio-retry'));
   check('journey still starts (scene 2 active)', activeScene(b) === 1);
+  const beforeRetry = plays(b);
+  b.setAutoplayBlocked(false);
+  $('btn-pause').click(); await settle(300);
+  check('the retry button plays from a fresh gesture', plays(b) === beforeRetry + 1 && b.audios[0].paused === false && $('btn-pause').getAttribute('aria-label') === 'Pause experience');
   check('no uncaught errors', b.errors.length === 0);
 }
 
@@ -122,5 +127,89 @@ console.log('--- F. keyboard M toggles mute ---');
   b.document.dispatchEvent(new b.window.KeyboardEvent('keydown', { key: 'M', bubbles: true })); await settle(100);
   check('Shift+M unmutes', !b.window.Music.isMuted() && $('btn-sound').getAttribute('aria-pressed') === 'false');
   check('no uncaught errors', b.errors.length === 0);
+}
+
+/* --------------------------------------------------------------- */
+console.log('--- G. Android-like browser ignores volume writes ---');
+{
+  const b = boot({ audioMode: 'present', volumeSupport: 'ignored' });
+  const { $ } = b;
+  await settle();
+  check('unsupported volume starts muted rather than audible before Start', b.audios[0].muted === true && plays(b) === 0);
+  $('btn-begin').click(); await settle(300);
+  check('Start restores audible playback without a volume slider', b.audios[0].paused === false && b.audios[0].muted === false && b.audios[0].volume > 0);
+  $('btn-sound').click(); await settle(100);
+  check('mute still works when volume is read-only', b.audios[0].muted === true && b.window.Music.isMuted() === true);
+  $('btn-sound').click(); await settle(100);
+  check('unmute restores sound when volume is read-only', b.audios[0].muted === false && b.window.Music.isMuted() === false);
+  check('volume fallback run has no uncaught errors', b.errors.length === 0);
+  b.window.close();
+}
+
+/* --------------------------------------------------------------- */
+console.log('--- H. Android-like delayed loading keeps the Start gesture ---');
+{
+  const b = boot({ audioMode: 'present', loadDelay: 40, playReturnsPending: true });
+  const { $ } = b;
+  pick(b, 'slow-android-file.mp3');
+  $('btn-begin').click();
+  check('Start requests playback while the file is still loading', plays(b) === 1 && b.window.Music.isPlayPending() === true, b.log.join(' | '));
+  await sleep(120);
+  check('loading completes without a second play request', plays(b) === 1 && b.audios[0].paused === false && b.window.Music.trackReady() === true, b.log.join(' | '));
+  check('delayed-loading run has no uncaught errors', b.errors.length === 0);
+  b.window.close();
+}
+
+/* --------------------------------------------------------------- */
+console.log('--- I. Android-like file picker after Start ---');
+{
+  const b = boot({ audioMode: 'present', loadDelay: 40, playReturnsPending: true });
+  const { $ } = b;
+  await sleep(80); // the default fixture is ready before the journey starts
+  $('btn-begin').click(); await sleep(20);
+  const beforePick = plays(b);
+  pick(b, 'picked-while-running.mp3');
+  check('file-picker change requests playback in its own gesture', plays(b) === beforePick + 1 && b.window.Music.isPlayPending() === true, b.log.join(' | '));
+  await sleep(120);
+  check('picked file finishes without a duplicate play request', plays(b) === beforePick + 1 && b.audios[0].paused === false && b.window.Music.trackReady() === true, b.log.join(' | '));
+  check('running file-picker run has no uncaught errors', b.errors.length === 0);
+  b.window.close();
+}
+
+/* --------------------------------------------------------------- */
+console.log('--- J. Start plays the bird pre-roll before the song ---');
+{
+  const b = boot({ audioMode: 'present', intro: true });
+  const { $ } = b;
+  const musicPlays = () => b.log.filter((line) => line.startsWith('play()') && line.includes('snowman.mp3')).length;
+  const chirpPlays = () => b.log.filter((line) => line.startsWith('play()') && line.includes('birds-chirp.wav')).length;
+  await settle();
+  check('neither the chirp nor the song plays before Start', b.audios[0].paused && b.audios[1].paused && musicPlays() === 0 && chirpPlays() === 0);
+  $('btn-begin').click();
+  check('Start plays the chirp and authorizes a silent song', chirpPlays() === 1 && musicPlays() === 1 && !b.audios[1].paused && b.audios[0].muted === true && b.audios[0].volume === 0, b.log.join(' | '));
+  check('the arrival remains visible during the chirp', activeScene(b) === 0 && b.document.body.classList.contains('intro-active'));
+  b.audios[1].finish(); await settle(120);
+  check('the chirp ending reveals the first story frame', activeScene(b) === 1 && !b.document.body.classList.contains('intro-active'));
+  check('the song is unmuted and fading after the chirp', b.audios[0].muted === false && b.audios[0].volume >= 0 && b.audios[0].volume <= 0.8);
+  await settle(1900);
+  check('the song reaches its audible volume after the intro', b.audios[0].volume === 0.8, 'vol=' + b.audios[0].volume);
+  check('bird pre-roll run has no uncaught errors', b.errors.length === 0);
+  b.window.close();
+}
+
+/* --------------------------------------------------------------- */
+console.log('--- K. A selected file can finish loading during the chirp ---');
+{
+  const b = boot({ audioMode: 'present', intro: true, loadDelay: 60 });
+  const { $ } = b;
+  pick(b, 'intro-file.mp3');
+  $('btn-begin').click();
+  b.audios[1].finish(); // finish before the selected file's canplay event
+  await sleep(180);
+  check('the selected file joins the story after the intro', activeScene(b) === 1 && b.window.Music.trackReady() === true);
+  const audibleSongRequests = b.log.filter((line) => line.startsWith('play()') && !line.includes('birds-chirp.wav') && line.includes('muted=false')).length;
+  check('the selected file is audible after a fresh post-intro request', b.audios[0].paused === false && b.audios[0].muted === false && b.audios[0].volume > 0 && audibleSongRequests >= 1, b.log.join(' | '));
+  check('delayed intro replacement has no uncaught errors', b.errors.length === 0);
+  b.window.close();
 }
 summary();

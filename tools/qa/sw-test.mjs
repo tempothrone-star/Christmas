@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { check, summary } from './harness.mjs';
 
 const src = fs.readFileSync(new URL('../../sw.js', import.meta.url), 'utf8');
+const CACHE_NAME = /const CACHE = '([^']+)'/.exec(src)[1];
 
 function makeSW({ origin = 'https://example.com', offline = false, files = {} } = {}) {
   const listeners = {};
@@ -48,12 +49,12 @@ console.log('--- install and activate ---');
   sw.store.set('christmas-journey-v1', new Map([['x', {}]]));
   await sw.fire('install').then((r) => r.waited);
   const names = [...sw.store.keys()];
-  check('app shell precached under a versioned cache name', names.includes('christmas-journey-v3'), JSON.stringify(names));
-  const core = [...sw.store.get('christmas-journey-v3').keys()].map((u) => new URL(u).pathname);
+  check('app shell precached under a versioned cache name', names.includes(CACHE_NAME), JSON.stringify(names));
+  const core = [...sw.store.get(CACHE_NAME).keys()].map((u) => new URL(u).pathname);
   check('core list has index, css, the three scripts, manifest and 3 icons, but no audio', ['/', '/index.html', '/css/main.css', '/js/main.js', '/js/snow.js', '/js/audio.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'].every((p) => core.includes(p)) && !core.some((p) => /\.(mp3|wav|ogg|m4a)$/i.test(p)), JSON.stringify(core));
   check('calls skipWaiting so the new version takes over promptly', sw.self.skipped === true);
   await sw.fire('activate').then((r) => r.waited);
-  check('old cache versions are deleted on activate', [...sw.store.keys()].length === 1 && sw.store.has('christmas-journey-v3'), JSON.stringify([...sw.store.keys()]));
+  check('old cache versions are deleted on activate', [...sw.store.keys()].length === 1 && sw.store.has(CACHE_NAME), JSON.stringify([...sw.store.keys()]));
   check('claims open pages', sw.self.claimed === true);
 }
 
@@ -73,7 +74,7 @@ console.log('--- normal requests ---');
   check('…and is cached for next time', res.body === 'hello' && sw.fetches.length === 1);
   r = await sw.fire('fetch', { request: sw.req('/missing.png', { destination: 'image' }) });
   res = await r.respond;
-  check('404 from the network is passed through and NOT cached', res.status === 404 && ![...sw.store.get('christmas-journey-v3').keys()].some((u) => u.includes('missing')), 'status=' + res.status);
+  check('404 from the network is passed through and NOT cached', res.status === 404 && ![...sw.store.get(CACHE_NAME).keys()].some((u) => u.includes('missing')), 'status=' + res.status);
   r = await sw.fire('fetch', { request: sw.req('/post', { method: 'POST' }) });
   check('non-GET requests are left alone', r.respond === null);
 }
@@ -82,9 +83,10 @@ console.log('--- audio requests (the 2.5 MB snowman.mp3) ---');
 {
   const sw = makeSW({ files: { 'assets/audio/snowman.mp3': 'MP3DATA' } });
   await sw.fire('install').then((r) => r.waited);
-  const before = sw.store.get('christmas-journey-v3').size;
+  const before = sw.store.get(CACHE_NAME).size;
   const cases = [
     ['the audio element loading the file', sw.req('/assets/audio/snowman.mp3', { destination: 'audio' })],
+    ['the bird chirp WAV', sw.req('/assets/audio/birds-chirp.wav', { destination: 'audio' })],
     ['a Range request for the first bytes', sw.req('/assets/audio/snowman.mp3', { headers: { range: 'bytes=0-' } })],
     ['a Range request even without a destination', sw.req('/anything.bin', { headers: { range: 'bytes=1000-2000' } })],
     ['audio by file extension', sw.req('/music/song.ogg')],
@@ -95,7 +97,7 @@ console.log('--- audio requests (the 2.5 MB snowman.mp3) ---');
     check('not intercepted, browser fetches it natively: ' + label, r.respond === null);
   }
   await new Promise((r2) => setTimeout(r2, 5));
-  check('the MP3 is never written to the cache', sw.store.get('christmas-journey-v3').size === before && ![...sw.store.get('christmas-journey-v3').keys()].some((u) => /mp3|ogg|m4a|anything/i.test(u)));
+  check('the MP3 is never written to the cache', sw.store.get(CACHE_NAME).size === before && ![...sw.store.get(CACHE_NAME).keys()].some((u) => /mp3|wav|ogg|m4a|anything/i.test(u)));
   check('no network fetch was made by the worker for audio', sw.fetches.length === 0);
 }
 
@@ -120,8 +122,10 @@ console.log('--- offline ---');
   check('offline: an uncached script fails as a network error, NOT with the HTML page', res.error === true && res.body === undefined, JSON.stringify(res));
   r = await sw.fire('fetch', { request: sw.req('/assets/audio/snowman.mp3', { destination: 'audio' }) });
   check('offline: audio request is not intercepted (element reports its own error, app handles it)', r.respond === null);
+  r = await sw.fire('fetch', { request: sw.req('/assets/audio/birds-chirp.wav', { destination: 'audio' }) });
+  check('offline: the chirp follows the same browser-managed audio path', r.respond === null);
   const empty = makeSW({ offline: true });
-  empty.store.set('christmas-journey-v3', new Map());
+  empty.store.set(CACHE_NAME, new Map());
   const e = await empty.fire('fetch', { request: empty.req('/', { mode: 'navigate', destination: 'document' }) });
   const er = await e.respond;
   check('offline with an empty cache: navigation fails cleanly instead of throwing', er.error === true, JSON.stringify(er));
