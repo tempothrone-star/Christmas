@@ -34,17 +34,22 @@ npx serve .
 > optional PWA service worker can register. The experience itself works from
 > `file://` too, except music playback may be restricted by the browser.
 
-## Adding the music
+## Music
 
-The site looks for `assets/audio/snowman.mp3`. See
-[`assets/audio/README.md`](assets/audio/README.md) for details. In short:
+The background track is `assets/audio/snowman.mp3` and is part of this
+repository (about 2.5 MB, 2 min 52 s). See
+[`assets/audio/README.md`](assets/audio/README.md) for its details and how to
+replace it.
 
-1. Place a legally obtained MP3 at `assets/audio/snowman.mp3`.
-2. Music starts only after the visitor taps **“Begin the Journey”**, fades in
-   gently, and can be muted with the speaker button.
-3. Visitors can also tap the **music-note button** to play a file from their
-   own device (nothing is uploaded).
-4. No file? No problem — the site works perfectly without music.
+1. Music starts only after the visitor taps **“Begin the Journey”**. It fades
+   in gently, loops, and can be muted with the speaker button or the `M` key.
+2. Visitors can also tap the **music-note button** to play a file from their
+   own device (nothing is uploaded). This is the fallback if the track fails
+   to load, or if you remove the file from the site.
+3. No file, or a file that will not play? No problem. The site works perfectly
+   without music and shows a small hint in Scene 1.
+4. The service worker does not cache the music, so it is not stored on the
+   visitor's device.
 
 ## Deploying
 
@@ -88,11 +93,12 @@ css/main.css                Design system, animations, responsive rules
 js/main.js                  Scene engine, story beats, greeting reveal, controls
 js/snow.js                  Canvas snowfall (DPR-aware, pausable, burst)
 js/audio.js                 Music manager (fade in/out, file picker, fallbacks)
-assets/audio/               Put snowman.mp3 here (see README inside)
+assets/audio/snowman.mp3    Background music (see README inside the folder)
 icons/                      PWA icons (SVG + generated PNG)
 manifest.webmanifest        PWA manifest (installable on Android)
-sw.js                       Service worker (cache-first app shell)
+sw.js                       Service worker (cache-first app shell, skips audio)
 tools/generate-icons.mjs   Regenerates PNG icons: node tools/generate-icons.mjs
+tools/qa/                  Simulated-browser regression tests: cd tools/qa && npm install && npm test
 ```
 
 ## Accessibility & performance
@@ -104,14 +110,28 @@ tools/generate-icons.mjs   Regenerates PNG icons: node tools/generate-icons.mjs
   `aria-live` scene status, and a `<noscript>` fallback with the full greeting.
 - Animations use **transforms and opacity only**; snowfall is a single canvas
   with an area-based particle budget (≤180 flakes, DPR capped at 2).
-- Auto-pauses when the tab is hidden; audio never autoplays.
+- Auto-pauses when the tab is hidden; audio never autoplays. Volume fades are
+  driven by animation frames with a timer as a safety net, so the music is
+  never left silent if a browser throttles frames. If the music file never
+  reports back, the “music not found” hint appears after 12 seconds.
 
 ## Testing checklist
 
-Verified at 360 / 390 / 430 px, tablet, 1366 px and 1920 px widths:
-no horizontal overflow, no clipped text, controls never overlap the caption,
-all scenes reachable via tap, skip and keyboard, and the experience works
-with and without the music file.
+Checked automatically in a simulated browser: all five scenes, every story
+beat, replay, pause, mute, the file picker, keyboard shortcuts, reduced
+motion, and the music with the file present, missing, undecodable or blocked.
+Stills rendered from the real markup and stylesheet were inspected at 360,
+390 and 430 px, tablet, 1366 px and 1920 px widths: no overlap between the
+characters, controls or captions.
+
+**Not yet verified in a real browser.** Before sharing widely, open the
+deployed site in Chrome on Android and in Chrome or Edge on Windows and
+confirm: the music starts on “Begin the Journey” and can be muted, all five
+scenes play, and the greeting ends in MERRY CHRISTMAS.
+
+After changing `index.html`, `css/` or `js/`, bump the version in `CACHE` at
+the top of `sw.js` (for example `v2` to `v3`). Otherwise visitors who already
+opened the site keep seeing the previous version.
 
 ## Credits
 
@@ -119,5 +139,8 @@ All characters (Lumi the fox, the snowman, the bird, the bunny, the owl, the
 traveller, the conductor), the train, and every illustration are **original 2D artwork**
 created for this project. The train scene is an original tribute to the
 *feeling* of a magical Christmas train journey — it contains no movie
-footage, screenshots, logos, or copyrighted assets. Music is not bundled;
-see `assets/audio/README.md`.
+footage, screenshots, logos, or copyrighted artwork. The music file in
+`assets/audio/` was supplied for this project and is not covered by that
+statement: see `assets/audio/README.md` for where it came from and what to
+check before publishing. The service worker caches this site's own HTML, CSS,
+JavaScript and icons, so bump its version when you change them.

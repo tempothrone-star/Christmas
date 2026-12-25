@@ -1,0 +1,26 @@
+# QA tests (simulated browser)
+
+These tests run the real site code (`index.html`, `js/*.js`, `sw.js`) in
+[jsdom](https://github.com/jsdom/jsdom) with stand-ins for the browser APIs
+jsdom does not have (audio playback, canvas drawing, the Cache API). They are
+a regression net, **not a substitute for a real browser**: jsdom does not
+paint pixels, decode audio or run a real service worker.
+
+```bash
+cd tools/qa
+npm install          # installs jsdom and mpg123-decoder only
+npm test             # runs all four suites, about 45 seconds
+npm run decode-audio # decodes assets/audio/snowman.mp3 and reports what is in it
+```
+
+| File | What it checks |
+|---|---|
+| `journey-test.mjs` | All five scenes, the 16 story beats, replay, controls, keyboard, reduced motion, and environments without animation frames or a service worker. Runs the journey twice, with the music file present and missing. |
+| `audio-test.mjs` | Music present, missing, undecodable, or blocked by autoplay policy; mute, pause, resume and the visitor's own file. |
+| `fade-test.mjs` | The volume fade, driven by a controlled clock: gradual, reaches the exact target, and completes even when animation frames stall or do not exist. |
+| `sw-test.mjs` | The service worker: precache, cache versioning, audio and Range requests left to the browser, offline behaviour. |
+| `decode.mjs` | Decodes the committed MP3 and reports its duration, loudness and any decoding errors. |
+
+Run them after changing anything in `js/` or `sw.js`. A test that fails here
+points at either a real regression or a stale expectation in the test itself,
+so read the failure message before changing the site.

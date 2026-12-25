@@ -599,12 +599,15 @@
   });
 
   /* ---------- PWA ---------- */
-  if ('serviceWorker' in navigator &&
+  if (navigator.serviceWorker && typeof navigator.serviceWorker.register === 'function' &&
       (location.protocol === 'https:' ||
        location.hostname === 'localhost' ||
        location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      try {
+        var reg = navigator.serviceWorker.register('sw.js');
+        if (reg && typeof reg.catch === 'function') reg.catch(function () {});
+      } catch (e) { /* private browsing or an unsupported host: the site works without it */ }
     });
   }
 
