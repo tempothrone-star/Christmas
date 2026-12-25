@@ -89,7 +89,6 @@
   var fallbackBase = 0;       // reference seconds at fallbackStartedAt
   var fallbackStartedAt = 0;  // performance.now()
   var audioClockActive = false;
-  var audioOffset = 0;        // small correction when audio starts late
   var pendingReplacement = null;
 
   /* ---------- Helpers ---------- */
@@ -567,7 +566,6 @@
     fallbackBase = time;
     fallbackStartedAt = performance.now();
     audioClockActive = false;
-    audioOffset = 0;
   }
   function currentTimelineTime() {
     // The ended event is normally sufficient, but media state is a safe
@@ -581,22 +579,25 @@
         var fallback = fallbackNow();
         // If loading or autoplay delayed playback, join the track at the
         // fallback position instead of making the story jump backwards.
-        if (fallback > 0.05 && Math.abs(fallback - raw) > 0.1) {
+        // Do not keep a permanent offset: it could leave the clock just
+        // short of the track end. Retry on the fallback clock until the
+        // media position is close enough to activate the audio clock.
+        if (fallback > raw + 0.1) {
           seeking = true;
           var moved = Music.seek(fallback * duration / REFERENCE_DURATION);
           seeking = false;
-          if (moved) raw = Music.getCurrentTime() * REFERENCE_DURATION / duration;
+          if (!moved) return fallback;
+          raw = Music.getCurrentTime() * REFERENCE_DURATION / duration;
+          if (Math.abs(raw - fallback) > 0.25) return fallback;
         }
-        audioOffset = fallback - raw;
         audioClockActive = true;
       }
-      return raw + audioOffset;
+      return raw;
     }
     if (audioClockActive) {
       // Playback stopped unexpectedly: continue silently from the last
       // rendered position rather than freezing the story.
       audioClockActive = false;
-      audioOffset = 0;
       fallbackBase = timelineTime;
       fallbackStartedAt = performance.now();
     }

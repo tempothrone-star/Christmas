@@ -195,6 +195,17 @@ console.log('\n--- scheduler fallback advances without a playable track ---');
   check('fallback run has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
 }
 
+console.log('\n--- automatic full playback reaches the finale ---');
+for (const audioMode of ['present', 'missing']) {
+  const b = boot({ audioMode, clockScale: 100 }); const { $ } = b;
+  await sleep(30);
+  $('btn-begin').click(); await sleep(2200);
+  check('automatic ' + audioMode + ' run reaches the greeting and finale', activeScene(b) === 4 && $('finale').classList.contains('show') && !$('cta').hidden && $('cta').textContent === 'Experience Again');
+  check('automatic ' + audioMode + ' run leaves audio paused at track end', b.audios[0].paused === true);
+  check('automatic ' + audioMode + ' run has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
+  b.window.close();
+}
+
 console.log('\n--- Fragile environments no longer break the page ---');
 {
   const b = boot({ raf: 'none', audioMode: 'present' }); const { $ } = b;
