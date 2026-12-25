@@ -190,14 +190,23 @@
     }
   }
 
+  function introTimelineTime() {
+    var duration = Music.getDuration();
+    if (!duration) return 0;
+    return clampTime(Music.getCurrentTime() * REFERENCE_DURATION / duration);
+  }
+
   function completeIntro() {
     if (!introActive) return;
     introActive = false;
     document.body.classList.remove('intro-active');
     btnPause.hidden = completed;
     btnSkip.hidden = completed;
-    // The first story frame and the audible song now begin together.
-    renderAt(0);
+    // The song has advanced silently during the chirp. Join the story at that
+    // same position instead of seeking the audio backwards on the first tick.
+    var startTime = introTimelineTime();
+    if (pendingReplacement) pendingReplacement.progress = startTime / REFERENCE_DURATION;
+    renderAt(startTime);
     if (pendingReplacement && Music.trackReady()) {
       // A file chosen before Start may have finished loading during the chirp.
       musicReady(pendingReplacement.source);
@@ -937,7 +946,7 @@
       btnPause.hidden = true;
       btnSkip.hidden = true;
       // This starts the song silently in the same gesture as the chirp. The
-      // audio manager rewinds and reveals it when the intro ends.
+      // audio manager reveals it without restarting the song when the intro ends.
       Music.playIntroFromGesture();
       updatePausedUI();
       return;
@@ -1006,7 +1015,14 @@
       var target = clampTime(replacement.progress * REFERENCE_DURATION);
       stopClock();
       renderAt(target);
-      if (duration) Music.seek(replacement.progress * duration);
+      if (duration) {
+        var targetAudioTime = replacement.progress * duration;
+        // Do not interrupt an already synchronized pre-roll playback with an
+        // unnecessary seek; that can abort Android's pending play() request.
+        if (Math.abs(Music.getCurrentTime() - targetAudioTime) > 0.25) {
+          Music.seek(targetAudioTime);
+        }
+      }
       resetFallback(target);
       if (target >= REFERENCE_DURATION) completeJourney(true);
       else if (replacement.shouldPlay && !paused && !autoPaused && !completed) {

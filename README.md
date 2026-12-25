@@ -47,11 +47,12 @@ replace it.
 
 1. Music starts only after the visitor taps **“Start”**. Initial loading,
    choosing a file, and **Experience Again** never autoplay it. After Start,
-   it fades in gently, plays **once** (it does not loop), and can be muted
-   with the speaker button or the `M` key; pause/resume still works. A short
-   original bird chirp plays first, while the song is held silently; the first
-   story frame and the song then begin together. Start and an authorized
-   file-picker change request playback in the original gesture even while
+   it plays **once** (it does not loop), and can be muted with the speaker
+   button or the `M` key; pause/resume still works. A short original bird chirp
+   plays first while the song is held silently; when the chirp ends, the song
+   is unmuted directly at its current position—never restarted or dependent on
+   a second play gesture—and the story joins that same position. Start and an
+   authorized file-picker change request playback in the original gesture even while
    Android is still buffering the file. If a browser rejects that request,
    the pause control becomes **Retry music** so the visitor can explicitly
    retry without restarting the story.
@@ -183,8 +184,8 @@ in MERRY CHRISTMAS. The visual cue times are reference timings inferred from
 the audio signal, not ear-verified lyric timecodes.
 
 After changing `index.html`, `css/` or `js/`, bump the version in `CACHE` at
-the top of `sw.js` (the current release is `v8`; the next change should use
-`v9`). Otherwise visitors who already opened the site keep seeing the
+the top of `sw.js` (the current release is `v9`; the next change should use
+`v10`). Otherwise visitors who already opened the site keep seeing the
 previous version.
 
 ## Credits

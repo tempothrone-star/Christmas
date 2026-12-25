@@ -258,8 +258,10 @@
     playSource = source;
     if (silent) {
       // Authorize playback in the Start gesture, but keep the song silent
-      // until the bird intro has finished. The element is reset at that point.
+      // until the bird intro has finished. Reset while paused, before play(),
+      // so the later chirp handoff never has to seek a playing element.
       stopFade();
+      try { audio.currentTime = 0; } catch (e) { /* metadata may not be ready */ }
       setVolume(0);
       try { audio.muted = true; } catch (e) { /* optional property */ }
     } else {
@@ -284,7 +286,17 @@
       playPending = false;
       playSource = null;
     }
-    if (!silent) fadeToVolume(desiredVolume(), fadeDuration);
+    if (!silent) {
+      if (fadeDuration > 0) {
+        fadeToVolume(desiredVolume(), fadeDuration);
+      } else {
+        // The intro handoff must never depend on animation frames or a second
+        // gesture. Restore the audible level immediately.
+        stopFade();
+        setVolume(desiredVolume());
+        try { audio.muted = muted; } catch (e) { /* optional property */ }
+      }
+    }
     return true;
   }
 
@@ -316,18 +328,21 @@
     introTimer = null;
     if (!introAudio.paused) introAudio.pause();
     if (introMusicRequested) {
-      // The song may have been buffering silently during the chirp. Rewind it
-      // so the visible story and the audible song start together now.
+      // The song was authorized in the Start gesture and has been advancing
+      // silently during the chirp. Do not seek or call play() again here:
+      // mobile browsers can reject a non-gesture play() and leave silence.
       stopFade();
-      try { audio.currentTime = 0; } catch (e) { /* metadata may not be ready */ }
-      setVolume(0);
-      try { audio.muted = muted; } catch (e) { /* optional property */ }
-      // Rewinding can abort a play() request that is still buffering on
-      // Android. Issue a fresh request after the seek instead of relying on
-      // that old promise; otherwise the element can remain paused while the
-      // controller believes playback is ready. The request token ignores the
-      // older rejection.
-      attemptPlay(true, 1800, true, false);
+      if (audio.paused && !playPending) {
+        // Only retry from the beginning if the original request actually
+        // paused or failed. A buffering request is still alive and must not
+        // be aborted by a seek.
+        try { audio.currentTime = 0; } catch (e) { /* metadata may not be ready */ }
+        attemptPlay(true, 0, true, false);
+      } else {
+        // A playing or buffering element only needs its audible level restored.
+        setVolume(desiredVolume());
+        try { audio.muted = muted; } catch (e) { /* optional property */ }
+      }
     }
     introMusicRequested = false;
     emit('introend');

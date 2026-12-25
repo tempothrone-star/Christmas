@@ -21,13 +21,13 @@ assets/audio/snowman.mp3
 
 `assets/audio/birds-chirp.wav` is a small, original synthesized bird-chirp
 effect (about 1.55 seconds). It is played only as part of the explicit **Start**
-gesture. The song is authorized silently during that gesture, then rewinds and
-fades in when the chirp ends, so the first story frame and the song begin
-together. The post-chirp handoff issues a fresh playback request after the
-rewind so a pending Android `play()` request cannot leave the song paused.
-The same pre-roll is used after **Experience Again** followed by a new
-**Start**. The sound button mutes both the chirp and the song. Neither audio
-file is cached by the service worker.
+gesture. The song is authorized silently during that gesture and continues
+silently while the chirp plays. When the chirp ends, the song is unmuted
+directly at its current position; it is **not** restarted, seeked, or dependent
+on a second `play()` gesture. The story joins the same position, avoiding the
+mobile pending-play and silent-fade failure modes. The same pre-roll is used
+after **Experience Again** followed by a new **Start**. The sound button mutes
+both the chirp and the song. Neither audio file is cached by the service worker.
 
 The track plays **once**; it does not loop. The journey uses the MP3's
 `audio.currentTime` as its master clock for the complete eight-scene

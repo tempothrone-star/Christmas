@@ -190,9 +190,9 @@ console.log('--- J. Start plays the bird pre-roll before the song ---');
   check('the arrival remains visible during the chirp', activeScene(b) === 0 && b.document.body.classList.contains('intro-active'));
   b.audios[1].finish(); await settle(120);
   check('the chirp ending reveals the first story frame', activeScene(b) === 1 && !b.document.body.classList.contains('intro-active'));
-  check('the song is unmuted and fading after the chirp', b.audios[0].muted === false && b.audios[0].volume >= 0 && b.audios[0].volume <= 0.8);
-  await settle(1900);
-  check('the song reaches its audible volume after the intro', b.audios[0].volume === 0.8, 'vol=' + b.audios[0].volume);
+  check('the song is audible immediately after the chirp without another play', b.audios[0].muted === false && b.audios[0].volume === 0.8 && musicPlays() === 1, b.log.join(' | '));
+  await settle(300);
+  check('the song keeps playing without a second play request', b.audios[0].paused === false && musicPlays() === 1, b.log.join(' | '));
   check('bird pre-roll run has no uncaught errors', b.errors.length === 0);
   b.window.close();
 }
@@ -200,15 +200,15 @@ console.log('--- J. Start plays the bird pre-roll before the song ---');
 /* --------------------------------------------------------------- */
 console.log('--- K. A selected file can finish loading during the chirp ---');
 {
-  const b = boot({ audioMode: 'present', intro: true, loadDelay: 60 });
+  const b = boot({ audioMode: 'present', intro: true, loadDelay: 60, playReturnsPending: true });
   const { $ } = b;
   pick(b, 'intro-file.mp3');
   $('btn-begin').click();
   b.audios[1].finish(); // finish before the selected file's canplay event
   await sleep(180);
   check('the selected file joins the story after the intro', activeScene(b) === 1 && b.window.Music.trackReady() === true);
-  const audibleSongRequests = b.log.filter((line) => line.startsWith('play()') && !line.includes('birds-chirp.wav') && line.includes('muted=false')).length;
-  check('the selected file is audible after a fresh post-intro request', b.audios[0].paused === false && b.audios[0].muted === false && b.audios[0].volume > 0 && audibleSongRequests >= 1, b.log.join(' | '));
+  const songPlays = b.log.filter((line) => line.startsWith('play()') && !line.includes('birds-chirp.wav')).length;
+  check('the selected file is audible without restarting playback', b.audios[0].paused === false && b.audios[0].muted === false && b.audios[0].volume > 0 && songPlays === 1, b.log.join(' | '));
   check('delayed intro replacement has no uncaught errors', b.errors.length === 0);
   b.window.close();
 }
