@@ -18,6 +18,9 @@
   var lastTime = 0;
   var reducedMotion = false;
   var burstUntil = 0;
+  // Some embedded webviews have no requestAnimationFrame. Without it the snow
+  // simply stays still (and visible) instead of stopping the whole experience.
+  var canAnimate = typeof requestAnimationFrame === 'function';
 
   function baseCount() {
     var n = Math.floor((W * H) / 4500);
@@ -52,7 +55,7 @@
     var target = baseCount();
     while (flakes.length < target) flakes.push(makeFlake(true));
     if (flakes.length > target) flakes.length = target;
-    if (reducedMotion) drawStatic();
+    if (reducedMotion || !canAnimate) drawStatic();
   }
 
   function drawStatic() {
@@ -117,7 +120,7 @@
   }
 
   function start() {
-    if (running || reducedMotion || !canvas) return;
+    if (running || reducedMotion || !canAnimate || !ctx) return;
     running = true;
     lastTime = performance.now();
     rafId = requestAnimationFrame(frame);
@@ -144,7 +147,7 @@
 
   function setReducedMotion(on) {
     reducedMotion = on;
-    if (on) {
+    if (on || !canAnimate) {
       stop();
       drawStatic();
     } else {
@@ -154,17 +157,29 @@
 
   function init(el) {
     canvas = el;
-    ctx = canvas.getContext('2d');
+    ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!ctx) {
+      canAnimate = false;
+      return;
+    }
     resize();
     var resizeTimer = null;
-    window.addEventListener('resize', function () {
+    function scheduleResize() {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(resize, 120);
-    });
+    }
+    // Android fires resize for address-bar changes and orientation changes;
+    // visualViewport also covers browsers that report those separately.
+    window.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    window.addEventListener('pageshow', scheduleResize);
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      window.visualViewport.addEventListener('resize', scheduleResize);
+    }
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         stop();
-      } else if (!reducedMotion) {
+      } else if (!reducedMotion && !document.body.classList.contains('paused')) {
         start();
       }
     });
