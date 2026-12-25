@@ -7,7 +7,7 @@ import { check, summary } from './harness.mjs';
 
 const src = fs.readFileSync(new URL('../../js/audio.js', import.meta.url), 'utf8');
 
-function env({ raf = 'working', defaultFile = 'present' } = {}) {
+function env({ raf = 'working', defaultFile = 'present', fileHangs = false } = {}) {
   const dom = new JSDOM('<!doctype html><p>x</p>', { url: 'http://localhost:8123/', runScripts: 'outside-only', pretendToBeVisual: false });
   const w = dom.window;
   let now = 0, nextId = 1;
@@ -29,6 +29,7 @@ function env({ raf = 'working', defaultFile = 'present' } = {}) {
     // Like a browser: the element starts loading, and reports back asynchronously.
     set src(v) {
       this._src = v;
+      if (fileHangs && /^blob:/.test(v)) return;
       timers.set(nextId++, { fn: () => { if (defaultFile === 'present') { this._ready = 4; this._emit('canplay'); } else { this._emit('error'); } }, at: now + 5 });
     }
     get src() { return this._src; }
@@ -37,6 +38,9 @@ function env({ raf = 'working', defaultFile = 'present' } = {}) {
     pause() { this.paused = true; }
   };
   const errors = [];
+  let urlId = 0;
+  w.URL.createObjectURL = () => 'blob:fixture-' + (++urlId);
+  w.URL.revokeObjectURL = () => {};
   w.addEventListener('error', (e) => errors.push(e.message));
   w.eval(src);
   /* Advance the fake clock in small steps.
@@ -177,5 +181,25 @@ console.log('--- 5. default file present but the browser never answers: gives up
   adv(30000);
   check('never reports it more than once', missing === 1);
   w.close();
+}
+console.log('--- Selected files that never finish loading ---');
+{
+  const e = env({ fileHangs: true });
+  e.advance(50);
+  const errors = [];
+  e.Music.on('error', (source) => errors.push(source));
+  const source = e.Music.setSourceFromFile({});
+  e.advance(19900);
+  check('selected file is given time to load', errors.length === 0);
+  e.advance(200);
+  check('unresponsive file reports an error once', errors.length === 1 && errors[0] === source);
+  e.audio._emit('canplay');
+  check('late canplay cannot revive an abandoned file', !e.Music.trackReady() && !e.Music.playFromGesture());
+  e.Music.setSourceFromFile({});
+  e.audio._emit('canplay');
+  check('a new selection can recover', e.Music.trackReady());
+  e.advance(21000);
+  check('ready file cancels its load timeout', errors.length === 1);
+  e.w.close();
 }
 summary();

@@ -11,8 +11,11 @@ function makeSW({ origin = 'https://example.com', offline = false, files = {} } 
   const store = new Map();          // cache name -> Map(url -> {body, type})
   const opened = [];
   const fetches = [];
+  class Request {
+    constructor(url, options = {}) { this.url = url; this.cache = options.cache; }
+  }
   const mkCache = (name) => ({
-    addAll: async (list) => { const c = store.get(name) || new Map(); list.forEach((u) => c.set(new URL(u, origin + '/').href, { body: 'shell:' + u, type: 'text/html' })); store.set(name, c); },
+    addAll: async (list) => { const c = store.get(name) || new Map(); list.forEach((request) => { const u = request.url; c.set(new URL(u, origin + '/').href, { body: 'shell:' + u, type: 'text/html' }); }); store.set(name, c); },
     put: async (req, res) => { const c = store.get(name) || new Map(); c.set(typeof req === 'string' ? new URL(req, origin + '/').href : req.url, await res._data); store.set(name, c); }
   });
   const caches = {
@@ -32,7 +35,7 @@ function makeSW({ origin = 'https://example.com', offline = false, files = {} } 
   };
   const self = { addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); }, location: { origin }, skipWaiting: async () => { self.skipped = true; }, clients: { claim: async () => { self.claimed = true; } } };
   const Response = { error: () => ({ ok: false, status: 0, error: true }), };
-  vm.runInNewContext(src, { self, caches, fetch, URL, Response, Promise, console });
+  vm.runInNewContext(src, { self, caches, fetch, URL, Request, Response, Promise, console });
   const fire = async (type, extra = {}) => {
     let waited = null, responded = null;
     const ev = { ...extra, waitUntil: (p) => { waited = p; }, respondWith: (p) => { responded = p; } };
@@ -62,9 +65,9 @@ console.log('--- normal requests ---');
 {
   const sw = makeSW({ files: { 'extra.txt': 'hello', 'assets/audio/README.md': '# music' } });
   await sw.fire('install').then((r) => r.waited);
-  let r = await sw.fire('fetch', { request: sw.req('/css/main.css', { destination: 'style' }) });
+  let r = await sw.fire('fetch', { request: sw.req('/css/main.css?v=27', { destination: 'style' }) });
   let res = await r.respond;
-  check('app shell file served from cache without touching the network', res.status === 200 && res.body === 'shell:css/main.css' && sw.fetches.length === 0, JSON.stringify(sw.fetches));
+  check('app shell file served from cache without touching the network', res.status === 200 && res.body === 'shell:css/main.css?v=27' && sw.fetches.length === 0, JSON.stringify(sw.fetches));
   r = await sw.fire('fetch', { request: sw.req('/extra.txt') });
   res = await r.respond;
   check('uncached same-origin file comes from the network', res.status === 200 && res.body === 'hello' && sw.fetches.length === 1);
@@ -111,10 +114,10 @@ console.log('--- offline ---');
   r = await sw.fire('fetch', { request: sw.req('/index.html', { mode: 'navigate', destination: 'document' }) });
   res = await r.respond;
   check('offline: navigating to /index.html serves the cached page', res.status === 200 && res.body === 'shell:index.html');
-  r = await sw.fire('fetch', { request: sw.req('/css/main.css', { destination: 'style' }) });
+  r = await sw.fire('fetch', { request: sw.req('/css/main.css?v=27', { destination: 'style' }) });
   res = await r.respond;
   check('offline: stylesheet comes from cache', res.status === 200);
-  r = await sw.fire('fetch', { request: sw.req('/js/audio.js', { destination: 'script' }) });
+  r = await sw.fire('fetch', { request: sw.req('/js/audio.js?v=27', { destination: 'script' }) });
   res = await r.respond;
   check('offline: scripts come from cache', res.status === 200);
   r = await sw.fire('fetch', { request: sw.req('/js/unknown.js', { destination: 'script' }) });

@@ -16,8 +16,12 @@
   var W = 0;
   var H = 0;
   var lastTime = 0;
+  var windTime = 0;
   var reducedMotion = false;
   var burstUntil = 0;
+  // Touch devices get a smaller drawing surface and a 30 fps snowfall budget.
+  var touchDisplay = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  var lastDraw = 0;
   // Some embedded webviews have no requestAnimationFrame. Without it the snow
   // simply stays still (and visible) instead of stopping the whole experience.
   var canAnimate = typeof requestAnimationFrame === 'function';
@@ -25,26 +29,29 @@
   function baseCount() {
     var n = Math.floor((W * H) / 4500);
     if (n < 40) n = 40;
-    if (n > 180) n = 180;
+    if (n > (touchDisplay ? 90 : 180)) n = touchDisplay ? 90 : 180;
     return n;
   }
 
   function makeFlake(seedY) {
+    // Depth controls size, speed and brightness together.
+    var depth = Math.random();
     return {
       x: Math.random() * W,
       y: seedY ? Math.random() * H : -12,
-      r: 0.8 + Math.random() * 2.2,
-      speed: 22 + Math.random() * 46, // px per second
+      r: 0.7 + depth * 2.3,
+      speed: 18 + depth * 48, // px per second
       swayPhase: Math.random() * Math.PI * 2,
       swaySpeed: 0.4 + Math.random() * 0.9,
       swayAmp: 12 + Math.random() * 26,
-      opacity: 0.35 + Math.random() * 0.55
+      opacity: 0.3 + depth * 0.6,
+      drift: 0.35 + depth * 0.65
     };
   }
 
   function resize() {
     if (!canvas) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, touchDisplay ? 1.5 : 2);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
@@ -74,8 +81,15 @@
 
   function frame(now) {
     if (!running) return;
-    var dt = Math.min((now - lastTime) / 1000, 0.05);
+    if (touchDisplay && now - lastDraw < 32) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+    lastDraw = now;
+    var dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.08));
     lastTime = now;
+    windTime += dt;
+    var wind = Math.sin(windTime * 0.55) * 15 + Math.sin(windTime * 0.21) * 9;
 
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#ffffff';
@@ -85,6 +99,9 @@
       f = flakes[i];
       f.swayPhase += f.swaySpeed * dt;
       f.y += f.speed * dt;
+      f.x += wind * f.drift * dt;
+      if (f.x < -40) f.x = W + 40;
+      if (f.x > W + 40) f.x = -40;
       if (f.y > H + 12) {
         f.y = -12;
         f.x = Math.random() * W;
@@ -122,6 +139,7 @@
   function start() {
     if (running || reducedMotion || !canAnimate || !ctx) return;
     running = true;
+    lastDraw = 0;
     lastTime = performance.now();
     rafId = requestAnimationFrame(frame);
   }
@@ -150,8 +168,6 @@
     if (on || !canAnimate) {
       stop();
       drawStatic();
-    } else {
-      start();
     }
   }
 

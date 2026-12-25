@@ -13,6 +13,7 @@
   // If the browser never reports back on the default file (no error, no canplay),
   // stop waiting for it after this long so the visitor is told, not left in silence.
   var LOAD_TIMEOUT_MS = 12000;
+  var FILE_LOAD_TIMEOUT_MS = 20000;
   // The fade's safety net treats animation frames as stalled when none arrive
   // for twice this interval.
   var STUCK_FADE_MS = 150;
@@ -24,6 +25,7 @@
   var loadFailed = false;
   var muted = false;
   var playPending = false;
+  var buffering = false;
   var playSource = null;
   var playRequest = 0;
   var introActive = false;
@@ -86,6 +88,7 @@
   var objectUrl = null;
   var loadTimer = null;
   var reportedMissing = false;
+  var abandonedSource = false;
 
   var listeners = { ready: [], missing: [], error: [], blocked: [], playing: [], introstart: [], introend: [], timeupdate: [], seeked: [], ended: [], durationchange: [] };
 
@@ -121,7 +124,7 @@
   }
 
   function isPlaying() {
-    return hasTrack && !audio.paused && !audio.ended;
+    return hasTrack && !buffering && !audio.paused && !audio.ended;
   }
 
   function hasEnded() {
@@ -378,6 +381,7 @@
     playRequest += 1;
     playPending = false;
     playSource = null;
+    buffering = false;
     if (!audio.paused) audio.pause();
   }
 
@@ -429,6 +433,8 @@
     objectUrl = URL.createObjectURL(file);
     usingDefault = false;
     hasTrack = false;
+    buffering = false;
+    abandonedSource = false;
     loadFailed = false;
     reportedMissing = false;
     clearLoadTimer();
@@ -444,12 +450,24 @@
       try { URL.revokeObjectURL(previous); } catch (e) { /* already released */ }
     }
     audio.load();
+    // Some media providers never send either canplay or error. Release the
+    // story clock if a selected file stops responding during loading.
+    var selectedUrl = objectUrl;
+    if (!hasTrack) loadTimer = setTimeout(function () {
+      if (objectUrl !== selectedUrl || hasTrack) return;
+      abandonedSource = true;
+      loadFailed = true;
+      pause();
+      clearLoadTimer();
+      emit('error', selectedUrl);
+    }, FILE_LOAD_TIMEOUT_MS);
     return objectUrl;
   }
 
   function trackReady() { return hasTrack; }
 
   audio.addEventListener('canplay', function () {
+    if (abandonedSource) return;
     clearLoadTimer();
     loadFailed = false;
     if (!hasTrack) {
@@ -460,6 +478,7 @@
   });
 
   audio.addEventListener('playing', function () {
+    buffering = false;
     if (!playSource || playSource === sourceName()) {
       playPending = false;
       playSource = null;
@@ -467,9 +486,21 @@
     emit('playing', sourceName());
   });
 
+  // A media element can remain unpaused while waiting for more data.
+  // Let the story clock use its fallback until playback actually resumes.
+  audio.addEventListener('waiting', function () {
+    if (!audio.paused && !audio.ended) buffering = true;
+  });
+
+  audio.addEventListener('pause', function () {
+    buffering = false;
+  });
+
   audio.addEventListener('error', function () {
+    if (abandonedSource) return;
     clearLoadTimer();
     hasTrack = false;
+    buffering = false;
     loadFailed = true;
     playRequest += 1;
     playPending = false;

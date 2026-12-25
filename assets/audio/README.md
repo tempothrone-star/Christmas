@@ -38,7 +38,7 @@ experience. The reference timeline is:
 | 0–116 s | The 20-beat, 336-word Christmas story across four locations and its character/glow changes |
 | 116–128 s | The magical winter train and its captions |
 | 128–140 s | The celebration, captions, ornaments and tree star |
-| 140–172.269 s | The unchanged greeting, finale and **Experience Again** button |
+| 140–172.269 s | The Christmas wish, finale and **Experience Again** button |
 
 These are reference cue times inferred from the recording's signal, not
 verified lyric timecodes; the development environment could not play or hear

@@ -44,7 +44,7 @@ console.log('--- Timing and scene budget (the committed 2:52 track) ---');
   const celebrationEnd = constant('CELEBRATION_END');
   const lines = [...html.matchAll(/data-greet[^>]*>([^<]+)</g)].map((m) => m[1]);
   const greetingWords = lines.reduce((a, l) => a + l.trim().split(/\s+/).length, 0);
-  check('greeting is preserved verbatim (97 words)', greetingWords === 97);
+  check('Christmas wish fits the reading budget', greetingWords >= 65 && greetingWords <= 105 && lines.includes('MERRY CHRISTMAS!'));
   check('eight scenes and eight progress dots', (html.match(/<section class="scene /g) || []).length === 8 && (html.match(/class="dot"/g) || []).length === 8);
   check('Start and Experience Again are the only primary buttons', (html.match(/<button class="btn /g) || []).length === 2 && html.includes('id="btn-begin" type="button">Start</button>') && html.includes('id="cta" type="button" hidden>Experience Again</button>') && !html.includes('Continue'));
   check('reference timeline matches the decoded MP3 (172.269 s)', Math.abs(total - 172.269) < 0.001);
@@ -53,21 +53,33 @@ console.log('--- Timing and scene budget (the committed 2:52 track) ---');
   check('whole journey lasts 2:52 (170–174 s)', total >= 170 && total <= 174);
 }
 
+console.log('--- Background artwork ---');
+{
+  check('shared alpine and snow artwork is present', ['alpine-horizon', 'snow-contours', 'sky-haze', 'portrait-framing'].every((id) => html.includes('<symbol id="' + id + '"')));
+  check('backgrounds reuse the alpine horizon', (html.match(/href="#alpine-horizon"/g) || []).length >= 12);
+  const css = fs.readFileSync(path.join(ROOT, 'css/main.css'), 'utf8');
+  check('portrait scenery and reduced-motion haze are covered', css.includes('.moon-arrival') && css.includes('.moon-train') && css.includes('.sky-haze { animation: none !important;'));
+}
 console.log('--- Android compatibility safeguards ---');
 {
   const css = fs.readFileSync(path.join(ROOT, 'css/main.css'), 'utf8');
   const snow = fs.readFileSync(path.join(ROOT, 'js/snow.js'), 'utf8');
   const audio = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
   const controller = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
-  const useCount = (html.match(/<use href=/g) || []).length;
+  const useTags = [...html.matchAll(/<use\b[^>]*>/g)].map(match => match[0]);
   check('Android viewport handles cover and interactive resizing', html.includes('width=device-width') && html.includes('viewport-fit=cover') && html.includes('interactive-widget=resizes-content'));
-  check('every SVG use has a legacy Android xlink fallback', useCount > 0 && (html.match(/xlink:href=/g) || []).length === useCount);
+  check('every SVG use has a legacy Android xlink fallback', useTags.length > 0 && useTags.every(tag => {
+    const href = tag.match(/\shref="([^"]+)"/)?.[1];
+    const fallback = tag.match(/\sxlink:href="([^"]+)"/)?.[1];
+    return Boolean(href && href === fallback);
+  }));
   check('touch controls and dynamic viewport have mobile CSS', css.includes('touch-action: manipulation') && css.includes('100dvh') && css.includes('safe-area-inset-bottom') && css.includes('@media (pointer: coarse)'));
   check('Android viewport/orientation changes resize the snow canvas', snow.includes('visualViewport') && snow.includes('orientationchange'));
   check('audio manager and controller expose gesture-time playback', audio.includes('playFromGesture') && audio.includes('allowLoading') && (controller.match(/Music\.playFromGesture\(\)/g) || []).length >= 3);
   check('tap-to-continue prompts are removed', !html.includes('tap-hint') && !/Tap to (move on|Continue)/i.test(html));
   check('bird intro and organic animation assets are present', html.includes('intro-bird') && css.includes('introChirpBird') && css.includes('birdFlutter') && css.includes('walkBob') && fs.existsSync(path.join(ROOT, 'assets/audio/birds-chirp.wav')));
-  check('village houses move from scene start with the scenery', html.includes('village-parallax') && html.includes('id="village-walk-row"') && html.includes('id="trail-village-walk-row"') && css.includes('.scene-story.active .village-parallax'));
+  check('village houses stay anchored while nearby trees scroll', (html.match(/class="[^"]*village-landmark/g) || []).length === 2 && css.includes('.village-landmark { transform: none; }') && !css.includes('.scene-story.active .village-parallax'));
+  check('lantern is carried through later chapters', (html.match(/class="carried-lantern"/g) || []).length === 3 && css.includes('#scene-lantern.picked-up .carried-lantern') && controller.includes("'picked-up'"));
 }
 
 const expectedBeats = [
@@ -76,16 +88,16 @@ const expectedBeats = [
   ['scene-2', 'set out through the snow', (b) => hasClass(b, 'scene-2', 'walking') && b.document.querySelectorAll('#scene-2 .walking-scenery').length === 2],
   ['scene-lantern', 'tiny lantern glowing', (b) => hasClass(b, 'glade-lantern', 'in') && hasClass(b, 'scene-lantern', 'discovered')],
   ['scene-lantern', 'It was small', (b) => hasClass(b, 'scene-lantern', 'glowing')],
-  ['scene-lantern', 'silver sparks', (b) => hasClass(b, 'scene-lantern', 'glowing')],
+  ['scene-lantern', 'Silver sparks', (b) => hasClass(b, 'scene-lantern', 'picked-up')],
   ['scene-snowman', 'met a snowman', (b) => hasClass(b, 'clearing-snowman', 'in')],
   ['scene-snowman', 'said the snowman', (b) => hasClass(b, 'scene-snowman', 'talking')],
   ['scene-snowman', 'tiny bird', (b) => hasClass(b, 'clearing-bird', 'in') && hasClass(b, 'scene-snowman', 'singing')],
-  ['scene-snowman', 'shared his scarf', (b) => hasClass(b, 'scene-snowman', 'together') && hasClass(b, 'clearing-lantern', 'in')],
+  ['scene-snowman', 'shared his scarf', (b) => hasClass(b, 'scene-snowman', 'together') && Boolean(b.document.querySelector('#clearing-fox .carried-lantern'))],
   ['scene-snowman', 'Wait for me', (b) => hasClass(b, 'clearing-bunny', 'in')],
   ['scene-friends', 'came a traveller', (b) => hasClass(b, 'trail-traveller', 'in') && hasClass(b, 'scene-friends', 'arrived')],
   ['scene-friends', 'kept fading', (b) => hasClass(b, 'scene-friends', 'listening')],
   ['scene-friends', 'owl drew a map', (b) => hasClass(b, 'trail-owl', 'in')],
-  ['scene-friends', 'walk with us', (b) => hasClass(b, 'trail-lantern', 'in') && hasClass(b, 'scene-friends', 'together') && hasClass(b, 'trail-traveller', 'happy')],
+  ['scene-friends', 'walk with us', (b) => Boolean(b.document.querySelector('#trail-fox .carried-lantern')) && hasClass(b, 'scene-friends', 'together') && hasClass(b, 'trail-traveller', 'happy')],
   ['scene-friends', 'walked on', (b) => hasClass(b, 'scene-friends', 'walking') && b.document.querySelectorAll('#scene-friends .walking-scenery').length === 1 && Boolean(b.document.querySelector('#scene-friends .trail-dashes'))],
   ['scene-friends', 'light grew brighter', (b) => hasClass(b, 'scene-friends', 'glowing') && hasClass(b, 'trail-owl', 'in')],
   ['scene-friends', 'village saw the light', (b) => hasClass(b, 'scene-friends', 'home')],
@@ -124,10 +136,10 @@ for (const audioMode of ['present', 'missing']) {
   else await sleep(8200); // the no-audio fallback uses wall time, not media seeks
   check('celebration adds dancing and village-glow effects', hasClass(b, 'scene-4', 'friends-dance') && hasClass(b, 'scene-4', 'village-glow') && cap(b).length > 0);
   $('btn-skip').click(); await sleep(900);
-  check('skip enters the unchanged greeting', activeId(b) === 'scene-5' && b.document.querySelector('[data-greet]').classList.contains('in'));
+  check('skip enters the Christmas wish', activeId(b) === 'scene-5' && b.document.querySelector('[data-greet]').classList.contains('in'));
   $('btn-skip').click(); await sleep(40);
   const text = [...b.document.querySelectorAll('[data-greet]')].map((l) => l.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
-  check('whole greeting, finale and exact final message are preserved', $('finale').classList.contains('show') && !$('cta').hidden && $('cta').textContent === 'Experience Again' && text.startsWith('Greetings, my friend.') && text.includes('Anyways, MERRY CHRISTMAS!') && text.endsWith('may your journey through life be filled with beautiful surprises.') && b.document.querySelector('.finale-text').textContent === 'MERRY CHRISTMAS');
+  check('whole greeting and finale are revealed', $('finale').classList.contains('show') && !$('cta').hidden && $('cta').textContent === 'Experience Again' && text.startsWith('Dear friend,') && text.includes('MERRY CHRISTMAS!') && text.endsWith('plenty of beautiful surprises along the way.') && b.document.querySelector('.finale-text').textContent === 'MERRY CHRISTMAS');
   check('finale hides story captions and owns the greeting layout', b.document.body.classList.contains('greeting-active') && b.document.body.classList.contains('finale-active') && !$('caption').classList.contains('show'));
   $('cta').click(); await sleep(40);
   check('Experience Again resets every scene', activeId(b) === 'scene-1' && !$('finale').classList.contains('show') && $('caption-text').textContent === '' && !$('rest-title').classList.contains('show'));
@@ -152,6 +164,21 @@ console.log('\n--- Controls, chapter skipping and keyboard ---');
   check('skip button describes the current scene', /skip/i.test($('btn-skip').getAttribute('aria-label')));
   check('progress status announces eight scenes', /Scene \d of 8/.test($('scene-status').textContent));
   check('controls run has no uncaught errors', b.errors.length === 0);
+}
+
+console.log('\n--- Mobile tab suspension and restoration ---');
+{
+  const b = boot({ audioMode: 'present' }); const { $ } = b;
+  $('btn-begin').click(); await sleep(40);
+  b.window.dispatchEvent(new b.window.Event('pagehide'));
+  check('pagehide pauses the experience and audio', b.document.body.classList.contains('paused') && b.audios[0].paused);
+  b.window.dispatchEvent(new b.window.Event('pageshow')); await sleep(40);
+  check('pageshow restores the running experience', !b.document.body.classList.contains('paused') && !b.audios[0].paused);
+  $('btn-pause').click();
+  b.window.dispatchEvent(new b.window.Event('pagehide'));
+  b.window.dispatchEvent(new b.window.Event('pageshow'));
+  check('restoring a tab preserves an explicit pause', b.document.body.classList.contains('paused') && b.audios[0].paused);
+  check('tab restoration has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
 }
 
 console.log('\n--- prefers-reduced-motion: static visuals, automatic film ---');
@@ -208,7 +235,7 @@ console.log('\n--- visitor music is fitted proportionally ---');
   check('replacement keeps the current chapter and caption', activeId(b) === 'scene-snowman' && cap(b) === before, cap(b));
   await seekReference(b, 120);
   const trainMove = $('scene-3').querySelector('.train-move');
-  check('continuous train animation duration is proportionally scaled', Math.abs(parseFloat(trainMove.style.animationDuration) - 17 * 100 / REF) < 0.001, trainMove.style.animationDuration);
+  check('continuous train animation duration is proportionally scaled', Math.abs(parseFloat(trainMove.style.animationDuration) - (128 - 116) * 100 / REF) < 0.001, trainMove.style.animationDuration);
   check('continuous train animation phase follows the reference clock', Math.abs(parseFloat(trainMove.style.animationDelay) + 4 * 100 / REF) < 0.1, trainMove.style.animationDelay);
   await seekReference(b, 128);
   check('the same reference cue maps onto the shorter track', activeId(b) === 'scene-4' && hasClass(b, 'scene-4', 'celebration-on'));
@@ -227,7 +254,7 @@ console.log('\n--- stale metadata cannot interrupt a replacement ---');
   await seekReference(b, 120);
   const trainMove = $('scene-3').querySelector('.train-move');
   const scaledDuration = trainMove.style.animationDuration;
-  check('replacement establishes its own animation clock', Math.abs(parseFloat(scaledDuration) - 17 * 100 / REF) < 0.01, scaledDuration);
+  check('replacement establishes its own animation clock', Math.abs(parseFloat(scaledDuration) - (128 - 116) * 100 / REF) < 0.01, scaledDuration);
   pick(b, 'second.mp3');
   const secondSource = b.audios[0].src;
   const beforeStale = trainMove.style.animationDuration;
@@ -327,5 +354,34 @@ console.log('\n--- Fragile environments no longer break the page ---');
   let threw = false; try { b.window.dispatchEvent(new b.window.Event('load')); } catch (e) { threw = true; }
   await sleep(50);
   check('service worker register() throwing synchronously: no error reaches the page', !threw && b.errors.length === 0, JSON.stringify(b.errors));
+}
+console.log('\n--- Motion preference compatibility ---');
+for (const motionApi of ['modern', 'legacy', 'none']) {
+  const b = boot({ motionApi });
+  check(motionApi + ': page initializes', b.errors.length === 0 && !!b.$('btn-begin'));
+  if (motionApi !== 'none') {
+    b.window.__media.setReduced(true);
+    check(motionApi + ': reduced motion is applied live', b.document.body.classList.contains('reduced-motion'));
+    b.window.__media.setReduced(false);
+    check(motionApi + ': motion can be restored', !b.document.body.classList.contains('reduced-motion'));
+  }
+  b.window.close();
+}
+console.log('\n--- Pausing visual transitions ---');
+{
+  const b = boot();
+  const transition = {
+    transitionProperty: 'opacity', playState: 'running',
+    pause() { this.playState = 'paused'; },
+    play() { this.playState = 'running'; }
+  };
+  b.document.getAnimations = () => [transition];
+  await sleep(30);
+  b.$('btn-begin').click();
+  b.$('btn-pause').click();
+  check('pause holds active CSS transitions', transition.playState === 'paused');
+  b.$('btn-pause').click();
+  check('resume releases held CSS transitions', transition.playState === 'running');
+  b.window.close();
 }
 summary();

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = (process.env.SITE_ROOT || fileURLToPath(new URL('../..', import.meta.url))).replace(/\/$/, '');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function boot({ reduced = false, audioMode = 'present', autoplayBlocked = false, raf = 'native', serviceWorker = false, defaultDuration = 172.269, visitorDuration = 100, clockScale = 1, loadDelay = 5, playReturnsPending = false, volumeSupport = 'supported', intro = false } = {}) {
+export function boot({ reduced = false, motionApi = 'modern', audioMode = 'present', autoplayBlocked = false, raf = 'native', serviceWorker = false, defaultDuration = 172.269, visitorDuration = 100, clockScale = 1, loadDelay = 5, playReturnsPending = false, volumeSupport = 'supported', intro = false } = {}) {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const errors = [];
   const log = [];
@@ -19,11 +19,17 @@ export function boot({ reduced = false, audioMode = 'present', autoplayBlocked =
   // Legacy timing suites disable the pre-roll; the dedicated intro tests opt in.
   // The deployed page has no flag and therefore always enables it.
   window.__christmasIntro = intro ? 'enabled' : 'disabled';
-  // jsdom has no matchMedia. Reduced motion is set through a dynamic import so the
-  // module can be created after the window exists (kept synchronous via the cache below).
+  // Model both current and older Android media-query listener APIs.
   const media = { reduced, listeners: [] };
   window.__media = media;
-  window.matchMedia = (q) => ({ matches: reduced && /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+  const query = { matches: reduced, media: '(prefers-reduced-motion: reduce)', onchange: null };
+  if (motionApi === 'modern') query.addEventListener = (type, fn) => { if (type === 'change') media.listeners.push(fn); };
+  if (motionApi === 'legacy') query.addListener = (fn) => media.listeners.push(fn);
+  window.matchMedia = motionApi === 'none' ? undefined : () => query;
+  media.setReduced = (value) => {
+    media.reduced = query.matches = value;
+    media.listeners.forEach((fn) => fn({ matches: value }));
+  };
   // Optional deterministic time acceleration for the no-audio scheduler test.
   // The fake media element uses this same clock, so present/missing modes stay
   // faithful to one another when a test opts into acceleration.

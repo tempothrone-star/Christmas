@@ -427,15 +427,8 @@ body.intro-active .intro-bird .chirp-wave-two { animation-delay: 0.16s; }
 .scene-story.walking .walking-scenery-far { animation-duration: 22s; }
 .scene-story.walking .walking-scenery-near { animation-duration: 10s; }
 .scene-story.walking .walking-scenery-trail { animation-duration: 14s; }
-/* Village houses belong to the moving scenery too. The duplicated row in the
-   SVG makes this a seamless parallax layer instead of leaving houses behind. */
-.village-parallax {
-  transform-box: view-box;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-.scene-story.active .village-parallax { animation: walkingScenery 22s linear infinite; }
-.scene-friends.active .village-parallax { animation-duration: 14s; }
+/* The village is a fixed landmark. Only nearby trees scroll during the walk. */
+.village-landmark { transform: none; }
 @keyframes walkingScenery {
   from { transform: translateX(0); }
   to { transform: translateX(-1200px); }
@@ -557,8 +550,8 @@ body.intro-active .intro-bird .chirp-wave-two { animation-delay: 0.16s; }
 }
 .scene-train.running .train-move { animation-play-state: running; }
 @keyframes trainPass {
-  from { transform: translateX(-1250px); }
-  to { transform: translateX(1350px); }
+  from { transform: translateX(-650px); }
+  to { transform: translateX(1100px); }
 }
 .wheel {
   transform-box: fill-box;
@@ -937,7 +930,6 @@ body.paused *::after {
 .char {
   transform-origin: center bottom;
   transition: opacity 0.65s ease, transform 0.9s cubic-bezier(0.16, 0.84, 0.3, 1);
-  will-change: transform, opacity;
 }
 .char.in { transform: translateY(0) scale(1); }
 .char svg { filter: drop-shadow(0 4px 3px rgba(2, 10, 24, 0.22)); }
@@ -1026,6 +1018,344 @@ body.intro-active .intro-bird .bird-body { animation: introChirpBird 0.55s ease-
   to { opacity: 1; transform: none; }
 }
 
+/* A brief meteor crosses the arrival sky, then leaves a quiet interval. */
+.shooting-star {
+  opacity: 0;
+  animation: shootingStar 11s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes shootingStar {
+  0%, 67% { opacity: 0; transform: translate(-70px, -30px); }
+  71% { opacity: 0.85; }
+  78%, 100% { opacity: 0; transform: translate(100px, 44px); }
+}
+
+/* Avoid running ambient effects in scenes that are out of view. */
+.scene:not(.active) *,
+.scene:not(.active) *::before,
+.scene:not(.active) *::after {
+  animation-play-state: paused !important;
+}
+.scene-story.glowing .stage-glow,
+.scene-story.together .stage-glow {
+  animation: warmLight 4s ease-in-out infinite alternate;
+}
+@keyframes warmLight {
+  from { filter: brightness(0.95); }
+  to { filter: brightness(1.15); }
+}
+
+/* Animate the visible SVG wrappers as well as the shared symbols. This keeps
+   the characters moving in browsers that render SVG use elements differently. */
+.scene-story.active:not(.walking) .char.in[id$="fox"] > svg {
+  transform-origin: center bottom;
+  animation: foxListen 4.8s ease-in-out infinite;
+}
+.scene-story.active:not(.walking) .char.in[id$="snowman"] > svg {
+  transform-origin: center bottom;
+  animation: snowmanBreathe 5.6s ease-in-out infinite;
+}
+.scene-story.active .bird-on-hat.in > svg {
+  transform-origin: center bottom;
+  animation: birdNod 2.8s ease-in-out infinite;
+}
+@keyframes foxListen {
+  0%, 65%, 100% { transform: rotate(0); }
+  78%, 88% { transform: rotate(-2deg); }
+}
+@keyframes snowmanBreathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.012); }
+}
+@keyframes birdNod {
+  0%, 65%, 100% { transform: translateY(0) rotate(0); }
+  77% { transform: translateY(-2px) rotate(-5deg); }
+  88% { transform: translateY(0) rotate(2deg); }
+}
+
+/* The train is scrubbed by the journey clock. Keep CSS playback paused so
+   negative delays do not advance the animation a second time. */
+.scene-train.running .train-move,
+.scene-train.running .layer-far > svg,
+.scene-train.running .layer-mid > svg,
+.scene-train.running .foreground-strip,
+.scene-train.running .wheel,
+.scene-train.running .steam {
+  animation-play-state: paused !important;
+}
+
+/* The conductor carries the lantern in both gathered scenes. */
+.celebration-on #c4-conductor .lantern-in-hand,
+.scene-greeting.active #c5-conductor .lantern-in-hand {
+  opacity: 1;
+  transform: none;
+}
+.lantern-in-hand { left: 13%; bottom: 15%; }
+.scene-celebration.friends-dance #c4-fox > svg,
+.scene-celebration.friends-dance #c4-snowman > svg,
+.scene-celebration.friends-dance #c4-conductor > svg {
+  animation: gatherSway 2.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.scene-celebration.friends-dance #c4-snowman > svg { animation-delay: -0.8s; }
+.scene-celebration.friends-dance #c4-conductor > svg { animation-delay: -1.6s; }
+@keyframes gatherSway {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-2deg); }
+  75% { transform: rotate(2deg); }
+}
+
+/* The final wish is presented as a readable, scrollable Christmas card. */
+.scene-greeting .tree-wrap {
+  width: clamp(66px, 15vh, 150px);
+  bottom: 8%;
+}
+.greeting {
+  top: max(10%, calc(3.7rem + env(safe-area-inset-top)));
+  width: min(90vw, 620px);
+  max-height: 63%;
+  padding: clamp(0.9rem, 3vw, 1.8rem);
+  border: 1px solid rgba(255, 210, 122, 0.4);
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(20, 43, 70, 0.95), rgba(7, 19, 39, 0.94));
+  box-shadow: 0 12px 36px rgba(3, 9, 22, 0.38), inset 0 0 24px rgba(255, 210, 122, 0.05);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 210, 122, 0.55) transparent;
+}
+body.greeting-active #snow { opacity: 0.38; }
+.scene-greeting #c5-owl { right: 2%; top: 24%; width: clamp(38px, 7vw, 80px); }
+.greeting-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.55rem 0;
+  background: #142b46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+  color: var(--gold);
+  font: 600 clamp(0.68rem, 2vw, 0.8rem) var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.greeting-heading::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: calc(-1 * clamp(0.9rem, 3vw, 1.8rem));
+  right: calc(-1 * clamp(0.9rem, 3vw, 1.8rem));
+  height: clamp(0.9rem, 3vw, 1.8rem);
+  background: #142b46;
+  pointer-events: none;
+}
+.scene-greeting .greeting { max-height: 54%; }
+.scene-greeting .tree-wrap { bottom: 12%; }
+.scene-greeting #c5-bunny { left: 27%; }
+.greeting-rule {
+  flex: 1;
+  max-width: 44px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+.greeting-rule:last-child { transform: rotate(180deg); }
+.greet-line:not(.in), .finale:not(.show) { display: none; }
+.greet-line { line-height: 1.5; margin-bottom: 0.75em; }
+.greet-line.in:not(.instant) span {
+  animation: wishWordIn 0.5s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  animation-delay: var(--word-delay, 0ms);
+}
+@keyframes wishWordIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.finale-text {
+  font-size: clamp(1.45rem, 6vw, 2.8rem);
+  letter-spacing: 0.09em;
+  overflow-wrap: anywhere;
+}
+.finale-star { width: clamp(28px, 7vw, 48px); }
+
+/* Keep subtitles clear of the characters and the train wheels. */
+.scene-story .stage > .char:not([id$="owl"]) {
+  bottom: max(var(--ground-bottom, 18%), var(--caption-clearance, 0px)) !important;
+  transition: opacity 0.65s ease, transform 0.9s ease, bottom 0.6s ease;
+}
+#char-fox, .trail-fox, .glade-fox { --ground-bottom: 20%; }
+.clearing-fox { --ground-bottom: 19%; }
+#char-snowman, .clearing-snowman, .trail-snowman { --ground-bottom: 18%; }
+#char-traveller, .trail-traveller { --ground-bottom: 16%; }
+#char-bunny, .clearing-bunny, .trail-bunny { --ground-bottom: 8%; }
+.trail-conductor { --ground-bottom: 8%; }
+.glade-lantern, .clearing-lantern, .trail-lantern { --ground-bottom: 18%; }
+#char-lantern { --ground-bottom: 19%; }
+#char-lantern.shared { --ground-bottom: 23%; }
+body.train-active .caption,
+body.celebration-active .caption {
+  top: calc(3.8rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+body.celebration-active #c4-owl {
+  right: 3%;
+  top: max(28%, var(--top-caption-clearance, 0px));
+  width: clamp(40px, 7vw, 80px);
+}
+.scene-train .foreground-strip { height: 11%; }
+.arrival-inner { isolation: isolate; }
+.arrival-inner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: min(96%, 850px);
+  height: min(60%, 320px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, rgba(5, 16, 35, 0.65), rgba(5, 16, 35, 0.2) 60%, transparent 78%);
+  pointer-events: none;
+}
+/* Switch artwork cleanly. Cross-fading two full scenes makes moons and
+   characters appear twice during fast skips. */
+.scene { transition: none; }
+.scene.active {
+  transition: none;
+  animation: sceneArrival 0.42s ease-out both;
+}
+@keyframes sceneArrival {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+/* Slow atmospheric movement stays behind the hills and characters. */
+.sky-haze {
+  animation: hazeDrift 18s ease-in-out infinite alternate;
+  transform-box: view-box;
+  pointer-events: none;
+}
+.alpine-horizon { transform-box: view-box; transform-origin: 50% 75%; }
+.portrait-framing, .portrait-village { display: none; }
+.scene-arrival .alpine-horizon { transform: scale(1.1, 0.8); opacity: 0.8; }
+#scene-2 .alpine-horizon { transform: scale(1.2, 0.74); opacity: 0.7; }
+#scene-lantern .alpine-horizon { transform: scale(-1.2, 0.9); opacity: 0.75; }
+#scene-snowman .alpine-horizon { transform: scale(1.25, 0.7); opacity: 0.65; }
+#scene-friends .alpine-horizon { transform: scale(-1.2, 0.82); opacity: 0.8; }
+.scene-train .alpine-horizon { transform: scale(-1.15, 0.9); }
+.village-horizon { transform: scale(1.2, 0.65); opacity: 0.7; }
+@keyframes hazeDrift {
+  from { transform: translateX(-18px); }
+  to { transform: translateX(18px); }
+}
+
+/* Small contact shadows anchor the standing characters to the snow. */
+.scene-story .stage > .char:not([id$="owl"])::before,
+.scene-celebration .char.c4:not([id$="owl"])::before,
+.scene-greeting .char.c5:not([id$="owl"])::before {
+  content: "";
+  position: absolute;
+  left: 13%;
+  bottom: 1%;
+  width: 74%;
+  height: clamp(5px, 1.8vh, 13px);
+  border-radius: 50%;
+  background: rgba(32, 62, 91, 0.22);
+  filter: blur(2px);
+  pointer-events: none;
+  z-index: -1;
+}
+.scene-story .stage > .lantern-pos::before,
+.scene-story .stage > [id$="lantern"]::before { width: 50%; left: 25%; }
+.scene .bg > svg { transform: none; transition: filter 1.4s ease; }
+.scene.active .bg > svg { transform: none; }
+.scene-story .glade-lantern {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.65s ease;
+}
+.scene-story .glade-lantern > svg { position: relative; top: clamp(4px, 2.2vh, 16px); }
+.scene-story .glade-lantern::before { bottom: -8%; }
+.scene-story .stage > .glade-fox {
+  --fox-width: clamp(110px, 25vw, 210px);
+  width: var(--fox-width);
+  transition: left 1.8s ease-in-out, opacity 0.65s ease, transform 0.9s ease;
+}
+.scene-story .stage > .glade-lantern { width: clamp(30px, 6.25vw, 52px); }
+#scene-lantern.glowing .glade-fox { left: calc(49% - var(--fox-width) * 0.7); }
+.carried-lantern { opacity: 1; }
+#scene-lantern .carried-lantern { opacity: 0; transition: opacity 0.5s ease; }
+#scene-lantern.picked-up .glade-lantern { opacity: 0; }
+#scene-lantern.picked-up .carried-lantern { opacity: 1; transition-delay: 0.2s; }
+.tree-wrap::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 3%;
+  height: 5%;
+  border-radius: 50%;
+  background: rgba(32, 62, 91, 0.22);
+  filter: blur(3px);
+  z-index: -1;
+}
+body:not(.greeting-active) #snow { opacity: 0.72; }
+body.greeting-active #snow { opacity: 0.22; }
+@media (max-width: 340px) {
+  body.train-active .caption,
+  body.celebration-active .caption {
+    top: calc(6.5rem + env(safe-area-inset-top));
+  }
+}
+
+/* Keep the gathered friends separated on narrow Android screens. */
+@media (max-width: 480px) and (orientation: portrait) {
+  #c4-traveller, #c5-traveller { left: 2%; width: 12vw; }
+  #c4-fox, #c5-fox { left: 16%; width: 15vw; }
+  #c4-snowman, #c5-snowman { right: 15%; width: 14vw; }
+  #c4-conductor, #c5-conductor { right: 2%; width: 12vw; }
+  #c4-bunny, #c5-bunny { left: 34%; width: 9vw; }
+  .scene-greeting #c5-owl { top: auto; bottom: 19%; right: 30%; width: 9vw; }
+  .scene-greeting .greeting { max-height: 54%; }
+  .scene-greeting #c5-bunny { left: 31%; }
+  .trail-fox { width: 21vw; }
+  .trail-traveller { width: 19vw; }
+  .trail-snowman { width: 20vw; }
+  .trail-bunny { width: 11vw; }
+  .caption { width: min(94vw, 640px); }
+}
+
+/* A portrait viewport crops the sides of the wide artwork. Bring the moon
+   and a few framing trees into the visible part of the valley. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .portrait-framing, .portrait-village { display: inline; }
+  .moon-arrival { transform: translateX(-310px); }
+  .moon-forest { transform: translateX(320px); }
+  .moon-glade { transform: translateX(-260px); }
+  .moon-clearing { transform: translateX(340px); }
+  .moon-trail { transform: translateX(-300px); }
+  .moon-train { transform: translateX(-230px); }
+  .moon-village { transform: translateX(360px); }
+  @keyframes trainPass {
+    from { transform: translateX(-350px); }
+    to { transform: translateX(700px); }
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .caption {
+    max-height: 30vh;
+    overflow-y: auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+    bottom: calc(0.45rem + env(safe-area-inset-bottom));
+  }
+  .caption:not(.show) { pointer-events: none; }
+  .scene-story .char:not(.bird-on-hat):not(.lantern-in-hand):not(.lantern-pos) {
+    max-width: 25vh;
+  }
+  .controls { top: calc(0.35rem + env(safe-area-inset-top)); }
+}
+
 /* ---------- Responsive refinements ---------- */
 @media (max-width: 480px) {
   /* Keep progress dots and all four controls clear of one another. */
@@ -1061,7 +1391,10 @@ body.intro-active .intro-bird .bird-body { animation: introChirpBird 0.55s ease-
 }
 @media (max-height: 500px) {
   .greeting { max-height: 80%; top: 4%; }
-  body.greeting-active .greeting { max-height: 68%; top: 2%; }
+  body.greeting-active .greeting {
+    max-height: 54%;
+    top: calc(3.5rem + env(safe-area-inset-top));
+  }
   body.greeting-active .cta { bottom: calc(0.8rem + env(safe-area-inset-bottom)); }
   .tree-wrap { width: clamp(120px, 24vh, 200px); bottom: 4%; }
   .caption p { font-size: 0.95rem; padding: 0.6rem 1rem; }
@@ -1074,12 +1407,22 @@ body.intro-active .intro-bird .bird-body { animation: introChirpBird 0.55s ease-
   .icon-btn { width: 44px; height: 44px; }
   .controls { gap: 0.4rem; }
   .btn { min-height: 48px; }
+  .greeting, .caption.show {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
 }
 @media (pointer: coarse) and (max-width: 340px) {
   .controls {
     grid-template-columns: repeat(2, 44px);
     grid-auto-rows: 44px;
   }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .progress { top: calc(0.6rem + env(safe-area-inset-top, 0px)); }
+  .controls { right: calc(0.6rem + env(safe-area-inset-right, 0px)); }
+  body.greeting-active .greeting { max-height: 48%; }
 }
 
 /* ---------- Reduced motion ---------- */
@@ -1117,4 +1460,5 @@ body.intro-active .intro-bird .bird-body { animation: introChirpBird 0.55s ease-
   body.intro-active .intro-bird .bird-body,
   body.intro-active .intro-bird .chirp-wave { animation: none !important; }
   .intro-bird .chirp-wave { opacity: 0 !important; }
+  .sky-haze { animation: none !important; transform: none; }
 }

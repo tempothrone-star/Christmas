@@ -212,4 +212,20 @@ console.log('--- K. A selected file can finish loading during the chirp ---');
   check('delayed intro replacement has no uncaught errors', b.errors.length === 0);
   b.window.close();
 }
+console.log('--- L. Buffering does not count as active playback ---');
+{
+  const b = boot({ audioMode: 'present' });
+  await sleep(80);
+  b.$('btn-begin').click();
+  check('music is playing before buffering', b.window.Music.isPlaying());
+  b.audios[0]._emit('waiting');
+  check('waiting releases the audio clock even while unpaused', !b.audios[0].paused && !b.window.Music.isPlaying());
+  await sleep(150);
+  b.audios[0]._emit('playing');
+  check('playing restores the audio clock', b.window.Music.isPlaying());
+  b.$('btn-pause').click();
+  check('pause still stops the media element', b.audios[0].paused);
+  check('buffering run has no uncaught errors', b.errors.length === 0);
+  b.window.close();
+}
 summary();

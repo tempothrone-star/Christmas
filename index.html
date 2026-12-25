@@ -9,7 +9,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/main.css?v=27">
 </head>
 <body>
 
@@ -238,7 +238,7 @@
         <circle cx="80" cy="20" r="6" fill="#ffffff"/>
         <circle cx="72" cy="44" r="2.6" fill="#33241a"/>
         <circle cx="88" cy="44" r="2.6" fill="#33241a"/>
-        <path class="brows-sad" d="M66 36 L76 39 M94 36 L84 39" stroke="#33241a" stroke-width="2" stroke-linecap="round"/>
+        <path class="brows-sad" d="M66 39 Q71 38 76 35 M84 35 Q89 38 94 39" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path class="brows-happy" d="M66 38 Q71 35 76 38 M84 38 Q89 35 94 38" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path class="mouth-sad" d="M74 58 Q80 54 86 58" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path class="mouth-happy" d="M74 56 Q80 62 86 56" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>
@@ -290,18 +290,66 @@
         <rect x="36" y="90" width="18" height="5" rx="2" fill="#6b4f2a"/>
       </symbol>
 
+      <!-- Distant snow-covered peaks, shared across the valley views. -->
+      <linearGradient id="alpineFar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#58779c"/>
+        <stop offset="1" stop-color="#213f60"/>
+      </linearGradient>
+      <linearGradient id="alpineNear" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#335577"/>
+        <stop offset="1" stop-color="#19354f"/>
+      </linearGradient>
+      <symbol id="alpine-horizon" viewBox="0 0 1200 675">
+        <path d="M0 387 L112 323 L175 348 L310 255 L409 326 L490 288 L598 351 L733 267 L835 333 L938 282 L1030 349 L1115 312 L1200 365 V490 H0 Z" fill="url(#alpineFar)"/>
+        <path d="M225 314 L310 255 L381 306 L337 289 L319 299 L303 277 L274 305 L257 300 Z M664 310 L733 267 L812 321 L767 301 L749 309 L730 285 L704 308 L690 303 Z M882 308 L938 282 L1001 329 L963 311 L947 317 L934 297 L910 312 Z" fill="#b1c7df" opacity="0.63"/>
+        <path d="M310 255 L337 289 L409 326 L352 311 L329 302 L303 277 Z M733 267 L767 301 L835 333 L781 315 L749 309 L730 285 Z M938 282 L963 311 L1030 349 L978 326 L947 317 L934 297 Z" fill="#203d60" opacity="0.36"/>
+        <path d="M299 284 L281 310 L251 331 M730 291 L710 316 L681 337 M936 301 L920 321 L896 336" fill="none" stroke="#c2d5e7" stroke-width="2" stroke-linecap="round" opacity="0.42"/>
+        <path d="M0 419 Q100 370 204 391 L341 335 Q403 363 475 399 L572 367 Q654 394 717 409 L846 352 Q923 388 995 401 L1097 362 Q1156 377 1200 405 V495 H0 Z" fill="url(#alpineNear)"/>
+        <path d="M296 355 L341 335 L400 363 L355 351 L339 345 L320 360 Z M796 374 L846 352 L904 381 L856 365 L841 363 L821 376 Z" fill="#a5bdd5" opacity="0.45"/>
+      </symbol>
+      <symbol id="snow-contours" viewBox="0 0 1200 675">
+        <g fill="none" stroke="#8baac5" stroke-linecap="round">
+          <path d="M-30 638 Q110 608 248 622 M32 650 Q125 632 207 638 M930 628 Q1060 605 1220 630 M1006 647 Q1100 632 1205 645" stroke-width="3" opacity="0.4"/>
+          <path d="M310 656 Q423 642 509 651 M700 653 Q790 638 865 647" stroke-width="2" opacity="0.35"/>
+        </g>
+        <g fill="#ffffff" opacity="0.55">
+          <ellipse cx="82" cy="608" rx="17" ry="3"/><ellipse cx="270" cy="639" rx="11" ry="2"/>
+          <ellipse cx="545" cy="630" rx="20" ry="3"/><ellipse cx="880" cy="635" rx="13" ry="2"/>
+          <ellipse cx="1132" cy="605" rx="18" ry="3"/>
+        </g>
+      </symbol>
+      <symbol id="sky-haze" viewBox="0 0 1200 675">
+        <g fill="none" stroke="#80bfd1" stroke-linecap="round">
+          <path d="M-80 250 Q160 165 390 238 T810 211 T1280 205" stroke-width="70" opacity="0.018"/>
+          <path d="M-80 250 Q160 165 390 238 T810 211 T1280 205" stroke-width="44" opacity="0.025"/>
+          <path d="M-80 250 Q160 165 390 238 T810 211 T1280 205" stroke-width="20" opacity="0.03"/>
+        </g>
+      </symbol>
+      <symbol id="portrait-framing" viewBox="0 0 1200 675">
+        <use href="#pine" xlink:href="#pine" x="410" y="410" width="100" height="150" style="--pine:#16324f"/>
+        <use href="#pine" xlink:href="#pine" x="710" y="410" width="100" height="150" style="--pine:#16324f"/>
+      </symbol>
+
       <!-- Village square background (scenes 7 & 8) -->
       <symbol id="villageSquare" viewBox="0 0 1200 675">
         <rect width="1200" height="675" fill="url(#skyNight)"/>
         <g class="stars" data-stars="60"></g>
+        <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+        <g class="moon moon-village">
         <circle cx="170" cy="105" r="80" fill="url(#moonGlow)" opacity="0.7"/>
         <circle cx="170" cy="105" r="38" fill="#fdf6d8"/>
         <circle cx="158" cy="95" r="7" fill="#e8dcb0" opacity="0.5"/>
         <circle cx="182" cy="117" r="5" fill="#e8dcb0" opacity="0.5"/>
+        </g>
+        <use class="alpine-horizon village-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
         <use href="#house" xlink:href="#house" x="30" y="320" width="230" height="192" style="--house:#7a4a3a;--roof:#4a2f28"/>
         <use href="#house" xlink:href="#house" x="215" y="365" width="175" height="146" style="--house:#5f6e8a;--roof:#3a2f4a"/>
         <use href="#house" xlink:href="#house" x="945" y="320" width="230" height="192" style="--house:#6e5a3a;--roof:#4a2f28"/>
         <use href="#house" xlink:href="#house" x="805" y="370" width="165" height="138" style="--house:#4a6e5f;--roof:#2f3a4a"/>
+        <g class="portrait-village">
+          <use href="#house" xlink:href="#house" x="430" y="425" width="95" height="79" style="--house:#7a4a3a;--roof:#4a2f28"/>
+          <use href="#house" xlink:href="#house" x="675" y="430" width="86" height="72" style="--house:#4a6e5f;--roof:#2f3a4a"/>
+        </g>
         <g>
           <rect x="326" y="432" width="8" height="88" fill="#2b3a4a"/>
           <rect x="316" y="416" width="28" height="6" rx="3" fill="#2b3a4a"/>
@@ -315,6 +363,7 @@
           <circle cx="870" cy="426" r="10" fill="#ffe9b0"/>
         </g>
         <path d="M0 520 Q600 485 1200 520 V675 H0 Z" fill="url(#snowGround)"/>
+        <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
         <use href="#pine" xlink:href="#pine" x="-10" y="400" width="110" height="165" style="--pine:#16324f"/>
         <use href="#pine" xlink:href="#pine" x="1100" y="400" width="110" height="165" style="--pine:#16324f"/>
         <use href="#star4" xlink:href="#star4" class="sparkle" x="300" y="585" width="14" height="14"/>
@@ -336,10 +385,18 @@
         <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
           <rect width="1200" height="675" fill="url(#skyNight)"/>
           <g class="stars" data-stars="80"></g>
+          <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+          <g class="moon moon-arrival">
           <circle cx="980" cy="120" r="95" fill="url(#moonGlow)" opacity="0.8"/>
           <circle cx="980" cy="120" r="46" fill="#fdf6d8"/>
           <circle cx="966" cy="108" r="8" fill="#e8dcb0" opacity="0.5"/>
           <circle cx="994" cy="132" r="6" fill="#e8dcb0" opacity="0.5"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
+          <g class="shooting-star" aria-hidden="true">
+            <path d="M310 126 L386 151" fill="none" stroke="#ffe9b0" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="386" cy="151" r="3" fill="#fff4d0"/>
+          </g>
           <path d="M0 440 Q300 395 620 430 T1200 420 V675 H0 Z" fill="#24466e"/>
           <use href="#house" xlink:href="#house" x="120" y="352" width="90" height="75" style="--house:#5f4a3a;--roof:#3a2f28"/>
           <use href="#house" xlink:href="#house" x="230" y="368" width="70" height="58" style="--house:#4a5a74;--roof:#2f3a4a"/>
@@ -359,6 +416,8 @@
           <use href="#pine" xlink:href="#pine" x="980" y="445" width="85" height="128" style="--pine:#16324f"/>
           <use href="#pine" xlink:href="#pine" x="1090" y="458" width="70" height="105" style="--pine:#16324f"/>
           <path d="M0 565 Q600 530 1200 565 V675 H0 Z" fill="url(#snowGround)"/>
+          <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
+          <use class="portrait-framing" href="#portrait-framing" xlink:href="#portrait-framing" width="1200" height="675"/>
           <use href="#pine" xlink:href="#pine" x="-30" y="360" width="220" height="330" style="--pine:#0d2438"/>
           <use href="#pine" xlink:href="#pine" x="1010" y="370" width="210" height="315" style="--pine:#0d2438"/>
           <use href="#star4" xlink:href="#star4" class="sparkle" x="420" y="600" width="14" height="14"/>
@@ -395,9 +454,13 @@
         <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
           <rect width="1200" height="675" fill="url(#skyNight)"/>
           <g class="stars" data-stars="50"></g>
+          <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+          <g class="moon moon-forest">
           <circle cx="210" cy="105" r="60" fill="url(#moonGlow)" opacity="0.7"/>
           <circle cx="210" cy="105" r="34" fill="#fdf6d8"/>
           <circle cx="200" cy="97" r="6" fill="#e8dcb0" opacity="0.5"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
           <g class="walking-scenery walking-scenery-far">
             <g id="forest-walk-row">
               <use href="#pine" xlink:href="#pine" x="0" y="380" width="70" height="105" style="--pine:#12293f"/>
@@ -415,9 +478,11 @@
             <use href="#forest-walk-row" xlink:href="#forest-walk-row" x="1200"/>
           </g>
           <path d="M0 540 Q600 505 1200 540 V675 H0 Z" fill="url(#snowGround)"/>
+          <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
+          <use class="portrait-framing" href="#portrait-framing" xlink:href="#portrait-framing" width="1200" height="675"/>
           <ellipse class="stage-glow" cx="600" cy="525" rx="380" ry="90" fill="url(#lanternGlow)"/>
           <!-- Distant village and its star: dark at first, glowing once the light is shared -->
-          <g class="far-village village-parallax">
+          <g class="far-village village-landmark">
             <g id="village-walk-row">
               <use href="#house" xlink:href="#house" x="512" y="470" width="50" height="42" style="--house:#4a3a34;--roof:#33241f"/>
               <use href="#house" xlink:href="#house" x="574" y="478" width="40" height="34" style="--house:#3f4a5f;--roof:#2a2f3f"/>
@@ -426,7 +491,6 @@
               <path class="village-star" d="M606 432 L608.5 439 L615 441.5 L608.5 444 L606 451 L603.5 444 L597 441.5 L603.5 439 Z" fill="#7d8aa0"/>
               <circle class="village-halo" cx="606" cy="441.5" r="22" fill="url(#lanternGlow)"/>
             </g>
-            <use href="#village-walk-row" xlink:href="#village-walk-row" x="1200"/>
           </g>
           <g class="walking-scenery walking-scenery-near">
             <g id="forest-walk-near">
@@ -471,10 +535,16 @@
         <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
           <rect width="1200" height="675" fill="#0b1830"/>
           <g class="stars" data-stars="38"></g>
+          <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+          <g class="moon moon-glade">
           <circle cx="930" cy="110" r="82" fill="url(#moonGlow)" opacity="0.8"/>
           <circle cx="930" cy="110" r="38" fill="#fdf6d8"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
           <path d="M0 420 Q220 330 430 410 T820 390 T1200 420 V675 H0 Z" fill="#173b54"/>
           <path d="M0 525 Q250 475 500 525 T1000 510 T1200 520 V675 H0 Z" fill="url(#snowGround)"/>
+          <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
+          <use class="portrait-framing" href="#portrait-framing" xlink:href="#portrait-framing" width="1200" height="675"/>
           <use href="#pine" xlink:href="#pine" x="-20" y="330" width="190" height="285" style="--pine:#0d2438"/>
           <use href="#pine" xlink:href="#pine" x="1000" y="330" width="200" height="300" style="--pine:#0d2438"/>
           <use href="#pine" xlink:href="#pine" x="180" y="390" width="100" height="150" style="--pine:#12293f"/>
@@ -492,7 +562,7 @@
       <h2 class="visually-hidden" id="lantern-title" tabindex="-1">Scene 3: The Lantern Glade</h2>
       <div class="stage chapter-stage" role="button" tabindex="0" aria-label="Advance story">
         <div class="char glade-fox" id="glade-fox">
-          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/></svg>
+          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/><use class="carried-lantern" href="#lantern" xlink:href="#lantern" x="140" y="91" width="34" height="45"/></svg>
         </div>
         <div class="char glade-lantern" id="glade-lantern">
           <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern" xlink:href="#lantern"/></svg>
@@ -508,12 +578,17 @@
           <g class="stars" data-stars="42"></g>
           <path class="aurora aurora-one" d="M-80 160 Q250 20 570 150 T1280 90" fill="none" stroke="#7fb3e8" stroke-width="34" opacity="0.18"/>
           <path class="aurora aurora-two" d="M-80 210 Q260 70 590 200 T1280 140" fill="none" stroke="#e88bb0" stroke-width="22" opacity="0.13"/>
+          <g class="moon moon-clearing">
           <circle cx="190" cy="110" r="64" fill="url(#moonGlow)" opacity="0.7"/>
           <circle cx="190" cy="110" r="30" fill="#fdf6d8"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
           <path d="M0 455 Q250 390 510 450 T1200 430 V675 H0 Z" fill="#24466e"/>
           <ellipse class="ice-pond" cx="600" cy="555" rx="360" ry="82" fill="#b9e4ef" opacity="0.5"/>
           <ellipse cx="600" cy="555" rx="300" ry="55" fill="#eef4fb" opacity="0.35"/>
           <path d="M0 565 Q300 515 600 565 T1200 550 V675 H0 Z" fill="url(#snowGround)"/>
+          <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
+          <use class="portrait-framing" href="#portrait-framing" xlink:href="#portrait-framing" width="1200" height="675"/>
           <use href="#pine" xlink:href="#pine" x="-30" y="330" width="180" height="270" style="--pine:#0d2438"/>
           <use href="#pine" xlink:href="#pine" x="1030" y="330" width="180" height="270" style="--pine:#0d2438"/>
           <use href="#pine" xlink:href="#pine" x="250" y="390" width="90" height="135" style="--pine:#12293f"/>
@@ -523,7 +598,7 @@
       <h2 class="visually-hidden" id="clearing-title" tabindex="-1">Scene 4: The Snowman's Clearing</h2>
       <div class="stage chapter-stage" role="button" tabindex="0" aria-label="Advance story">
         <div class="char clearing-fox" id="clearing-fox">
-          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/></svg>
+          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/><use class="carried-lantern" href="#lantern" xlink:href="#lantern" x="140" y="91" width="34" height="45"/></svg>
         </div>
         <div class="char clearing-snowman" id="clearing-snowman">
           <svg viewBox="0 0 170 210" aria-hidden="true"><use href="#snowman" xlink:href="#snowman"/></svg>
@@ -534,9 +609,6 @@
         <div class="char clearing-bunny" id="clearing-bunny">
           <svg viewBox="0 0 120 110" aria-hidden="true"><use href="#bunny" xlink:href="#bunny"/></svg>
         </div>
-        <div class="char clearing-lantern" id="clearing-lantern">
-          <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern" xlink:href="#lantern"/></svg>
-        </div>
       </div>
     </section>
 
@@ -546,20 +618,25 @@
         <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
           <rect width="1200" height="675" fill="#0b1830"/>
           <g class="stars" data-stars="48"></g>
+          <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+          <g class="moon moon-trail">
           <circle cx="970" cy="105" r="78" fill="url(#moonGlow)" opacity="0.75"/>
           <circle cx="970" cy="105" r="36" fill="#fdf6d8"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
           <path d="M0 430 Q220 350 450 420 T850 390 T1200 420 V675 H0 Z" fill="#173b54"/>
           <path d="M0 535 Q300 475 600 535 T1200 510 V675 H0 Z" fill="url(#snowGround)"/>
+          <use href="#snow-contours" xlink:href="#snow-contours" width="1200" height="675"/>
+          <use class="portrait-framing" href="#portrait-framing" xlink:href="#portrait-framing" width="1200" height="675"/>
           <path class="trail-path" d="M-40 650 Q250 520 480 570 T900 480 T1240 500" fill="none" stroke="#d5e8f5" stroke-width="54" opacity="0.65"/>
           <path class="trail-dashes" d="M-40 650 Q250 520 480 570 T900 480 T1240 500" fill="none" stroke="#f4f8fd" stroke-width="5" stroke-dasharray="12 22" opacity="0.8"/>
-          <g class="trail-village village-parallax">
+          <g class="trail-village village-landmark">
             <g id="trail-village-walk-row">
               <use href="#house" xlink:href="#house" x="790" y="345" width="110" height="92" style="--house:#6e4a3a;--roof:#4a2f28"/>
               <use href="#house" xlink:href="#house" x="920" y="365" width="90" height="75" style="--house:#5f6e8a;--roof:#2f3a4a"/>
               <path d="M845 345 L845 315 M835 325 H855" stroke="#e8b64c" stroke-width="4"/>
               <circle class="trail-village-light" cx="845" cy="315" r="28" fill="url(#lanternGlow)"/>
             </g>
-            <use href="#trail-village-walk-row" xlink:href="#trail-village-walk-row" x="1200"/>
           </g>
           <g class="walking-scenery walking-scenery-trail">
             <g id="trail-walk-row">
@@ -581,7 +658,7 @@
       <h2 class="visually-hidden" id="trail-title" tabindex="-1">Scene 5: The Friends' Trail</h2>
       <div class="stage chapter-stage" role="button" tabindex="0" aria-label="Advance story">
         <div class="char trail-fox" id="trail-fox">
-          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/></svg>
+          <svg viewBox="0 0 200 170" aria-hidden="true"><use href="#fox" xlink:href="#fox"/><use class="carried-lantern" href="#lantern" xlink:href="#lantern" x="140" y="91" width="34" height="45"/></svg>
         </div>
         <div class="char trail-snowman" id="trail-snowman">
           <svg viewBox="0 0 170 210" aria-hidden="true"><use href="#snowman" xlink:href="#snowman"/></svg>
@@ -594,9 +671,6 @@
         </div>
         <div class="char trail-bunny" id="trail-bunny">
           <svg viewBox="0 0 120 110" aria-hidden="true"><use href="#bunny" xlink:href="#bunny"/></svg>
-        </div>
-        <div class="char trail-lantern" id="trail-lantern">
-          <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern" xlink:href="#lantern"/></svg>
         </div>
         <div class="char trail-owl" id="trail-owl">
           <svg viewBox="0 0 110 120" aria-hidden="true"><use href="#owl" xlink:href="#owl"/></svg>
@@ -614,10 +688,14 @@
         <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
           <rect width="1200" height="675" fill="url(#skyNight)"/>
           <g class="stars" data-stars="70"></g>
+          <use href="#sky-haze" xlink:href="#sky-haze" class="sky-haze" width="1200" height="675"/>
+          <g class="moon moon-train">
           <circle cx="900" cy="110" r="85" fill="url(#moonGlow)" opacity="0.75"/>
           <circle cx="900" cy="110" r="40" fill="#fdf6d8"/>
           <circle cx="888" cy="100" r="7" fill="#e8dcb0" opacity="0.5"/>
-          <path d="M0 420 L200 320 L380 400 L560 300 L760 410 L940 330 L1200 420 V675 H0 Z" fill="#1d3a5f"/>
+          </g>
+          <use class="alpine-horizon" href="#alpine-horizon" xlink:href="#alpine-horizon" width="1200" height="675"/>
+          <path d="M0 422 Q200 399 470 421 T850 424 T1200 424 V505 H0 Z" fill="#29496a"/>
           <use href="#house" xlink:href="#house" x="60" y="352" width="80" height="67" style="--house:#5f4a3a;--roof:#3a2f28"/>
           <use href="#house" xlink:href="#house" x="170" y="368" width="62" height="52" style="--house:#4a5a74;--roof:#2f3a4a"/>
           <use href="#house" xlink:href="#house" x="260" y="356" width="72" height="60" style="--house:#5f4a3a;--roof:#3a2f28"/>
@@ -751,7 +829,8 @@
                 <polygon points="980,128 1090,100 1090,158" fill="#ffe9b0" opacity="0.16"/>
                 <circle cx="972" cy="128" r="24" fill="url(#lanternGlow)"/>
                 <circle cx="972" cy="128" r="11" fill="#ffe9b0"/>
-                <path d="M962 200 L998 256 L958 256 Z" fill="#e8b64c"/>
+                <path d="M965 195 L978 195 L1010 256 L969 256 Z" fill="#b48942" stroke="#2b2b33" stroke-width="4" stroke-linejoin="round"/>
+                <path d="M974 209 L990 250 M982 210 L1002 250" fill="none" stroke="#ffe9b0" stroke-width="3" stroke-linecap="round"/>
                 <g class="wheel"><circle cx="752" cy="240" r="30" fill="#2b2b33"/><circle cx="752" cy="240" r="10" fill="#e8b64c"/><path d="M732 240 H772 M752 220 V260" stroke="#e8b64c" stroke-width="4"/></g>
                 <g class="wheel"><circle cx="824" cy="240" r="30" fill="#2b2b33"/><circle cx="824" cy="240" r="10" fill="#e8b64c"/><path d="M804 240 H844 M824 220 V260" stroke="#e8b64c" stroke-width="4"/></g>
                 <g class="wheel"><circle cx="916" cy="250" r="18" fill="#2b2b33"/><circle cx="916" cy="250" r="7" fill="#e8b64c"/><path d="M904 250 H928 M916 238 V262" stroke="#e8b64c" stroke-width="3"/></g>
@@ -942,12 +1021,17 @@
         <svg viewBox="0 0 110 120" aria-hidden="true"><use href="#owl" xlink:href="#owl"/></svg>
       </div>
       <div class="greeting" id="greeting-text">
-        <p class="greet-line" data-greet>Greetings, my friend.</p>
-        <p class="greet-line" data-greet>Thank you for giving a little part of your day to this small Christmas journey.</p>
-        <p class="greet-line" data-greet>If Lumi’s lantern could light a whole village, imagine what your small kindness can do for someone today.</p>
-        <p class="greet-line greet-strong" data-greet>Anyways, MERRY CHRISTMAS!</p>
-        <p class="greet-line" data-greet>To everyone who sees this, may life bring you adventures worth taking, laughter worth sharing, kindness worth spreading, and memories that stay with you long after the moment has passed.</p>
-        <p class="greet-line" data-greet>May you never lose your sense of wonder, may you always find courage for the roads ahead, and may your journey through life be filled with beautiful surprises.</p>
+        <div class="greeting-heading" aria-hidden="true">
+          <span class="greeting-rule"></span>
+          <span>A wish from Lumi and friends</span>
+          <span class="greeting-rule"></span>
+        </div>
+        <p class="greet-line" data-greet>Dear friend,</p>
+        <p class="greet-line" data-greet>Thank you for walking beside Lumi and friends through this snowy village.</p>
+        <p class="greet-line" data-greet>One little lantern brought everyone together. May your own small acts of kindness brighten someone’s day, too.</p>
+        <p class="greet-line greet-strong" data-greet>MERRY CHRISTMAS!</p>
+        <p class="greet-line" data-greet>May your days be filled with warm moments, laughter shared with people you love, and adventures that leave you curious for more.</p>
+        <p class="greet-line" data-greet>Whatever road lies ahead, may you find courage, companionship, and plenty of beautiful surprises along the way.</p>
         <div class="finale" id="finale">
           <svg class="finale-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 L14.2 9.8 L23 12 L14.2 14.2 L12 23 L9.8 14.2 L1 12 L9.8 9.8 Z" fill="#ffd27a"/></svg>
           <p class="finale-text">MERRY CHRISTMAS</p>
@@ -1010,8 +1094,8 @@
     </div>
   </noscript>
 
-  <script src="js/snow.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/snow.js?v=27"></script>
+  <script src="js/audio.js?v=27"></script>
+  <script src="js/main.js?v=27"></script>
 </body>
 </html>

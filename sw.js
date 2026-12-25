@@ -4,14 +4,14 @@
    Versioning note: the cache name must change whenever index.html, the
    stylesheet or the scripts change, otherwise returning visitors keep the
    old copy. Bump the number below with each release. */
-const CACHE = 'christmas-journey-v10';
+const CACHE = 'christmas-journey-v27';
 const CORE = [
   './',
   'index.html',
-  'css/main.css',
-  'js/main.js',
-  'js/snow.js',
-  'js/audio.js',
+  'css/main.css?v=27',
+  'js/main.js?v=27',
+  'js/snow.js?v=27',
+  'js/audio.js?v=27',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -21,7 +21,9 @@ const CORE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE))
+      // Fetch the new shell from the server even if the HTTP cache still
+      // contains an earlier copy of index.html.
+      .then((cache) => cache.addAll(CORE.map((path) => new Request(path, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });

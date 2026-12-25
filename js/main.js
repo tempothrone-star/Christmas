@@ -19,7 +19,9 @@
   var REPLAY_CTA_AT = 169.2;
 
   /* ---------- Environment ---------- */
-  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motionPreference = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var reducedMotion = !!(motionPreference && motionPreference.matches);
   // The QA harness can disable the pre-roll for legacy timing tests; the
   // deployed site leaves this flag unset and always uses the bird intro.
   var introEnabled = window.__christmasIntro !== 'disabled';
@@ -126,15 +128,27 @@
   function wordCount(text) {
     return text.trim().split(/\s+/).length;
   }
+  function updateCaptionClearance() {
+    if (!caption.classList.contains('show')) return;
+    var bottom = parseFloat(window.getComputedStyle(caption).bottom) || 0;
+    var height = caption.offsetHeight;
+    if (height) {
+      document.body.style.setProperty('--caption-clearance', (height + bottom + 8) + 'px');
+      document.body.style.setProperty('--top-caption-clearance', (caption.getBoundingClientRect().bottom + 8) + 'px');
+    }
+  }
   function showCaption(text) {
     captionText.textContent = text;
     caption.classList.add('show');
     caption.classList.remove('swap', 'rest');
     void caption.offsetWidth; // restart animation
     caption.classList.add('swap');
+    updateCaptionClearance();
   }
   function hideCaption() {
     caption.classList.remove('show');
+    document.body.style.removeProperty('--caption-clearance');
+    document.body.style.removeProperty('--top-caption-clearance');
   }
   function showCTA(label, cb) {
     cta.textContent = label;
@@ -162,6 +176,8 @@
     }, 4000);
   }
   function updateProgress(i) {
+    document.body.classList.toggle('train-active', i === TRAIN_INDEX);
+    document.body.classList.toggle('celebration-active', i === CELEBRATION_INDEX);
     dots.forEach(function (d, j) {
       d.classList.toggle('active', j === i);
       d.classList.toggle('done', j < i);
@@ -170,9 +186,27 @@
     document.body.classList.toggle('greeting-active', i === GREETING_INDEX);
     document.body.classList.toggle('finale-active', i === GREETING_INDEX && finale.classList.contains('show'));
   }
+  var heldTransitions = [];
+  function syncTransitionPause(shouldPause) {
+    if (typeof document.getAnimations !== 'function') return;
+    if (shouldPause) {
+      document.getAnimations().forEach(function (animation) {
+        if ('transitionProperty' in animation && animation.playState === 'running') {
+          animation.pause();
+          heldTransitions.push(animation);
+        }
+      });
+    } else {
+      heldTransitions.forEach(function (animation) {
+        if (animation.playState === 'paused') animation.play();
+      });
+      heldTransitions = [];
+    }
+  }
   function updatePausedUI() {
     var retryAudio = audioBlocked && started && !paused && !autoPaused && !completed;
     document.body.classList.toggle('paused', paused || autoPaused);
+    syncTransitionPause(paused || autoPaused);
     btnPause.classList.toggle('paused', paused);
     btnPause.classList.toggle('audio-retry', retryAudio);
     btnPause.setAttribute('aria-pressed', String(paused));
@@ -284,13 +318,13 @@
     },
     {
       scene: 'scene-lantern', chapter: 'glade',
-      text: 'It was small. It was fragile. But it was warm. And sometimes, that is enough.',
+      text: 'It was small and fragile. Lumi stepped closer to its warm light.',
       setup: function () { sceneLantern.classList.add('glowing'); }
     },
     {
       scene: 'scene-lantern', chapter: 'glade',
-      text: 'Bright silver sparks danced across the frozen stream.',
-      setup: function () { sceneLantern.classList.add('glowing'); }
+      text: 'Lumi carefully lifted the lantern. Silver sparks danced across the frozen stream.',
+      setup: function () { sceneLantern.classList.add('glowing', 'picked-up'); }
     },
     {
       scene: 'scene-snowman', chapter: 'clearing',
@@ -318,7 +352,6 @@
       scene: 'scene-snowman', chapter: 'clearing',
       text: 'The snowman kindly shared his scarf with everyone.',
       setup: function () {
-        revealChar('clearing-lantern');
         sceneSnowman.classList.add('together');
       }
     },
@@ -359,7 +392,6 @@
         revealChar('trail-snowman');
         revealChar('trail-bird');
         revealChar('trail-bunny');
-        revealChar('trail-lantern');
         revealChar('trail-traveller');
         var traveller = $('trail-traveller');
         if (traveller) traveller.classList.add('happy');
@@ -438,6 +470,7 @@
 
   /* ---------- Scene 5: greeting ---------- */
   var greetingTimes = [];
+  var rebuildingVisuals = false;
   function splitGreeting() {
     greetLines.forEach(function (line) {
       var words = line.textContent.trim().split(/\s+/);
@@ -445,23 +478,28 @@
       words.forEach(function (w, idx) {
         var span = document.createElement('span');
         span.textContent = w;
-        span.style.transitionDelay = (idx * 40) + 'ms';
+        span.style.setProperty('--word-delay', Math.min(idx * 22, 360) + 'ms');
         line.appendChild(span);
         line.appendChild(document.createTextNode(' '));
       });
     });
   }
   function revealGreetingLine(i) {
+    var following = greeting.scrollHeight - greeting.scrollTop - greeting.clientHeight < 48;
     // Seeking forwards also makes earlier lines visible.
     for (var j = 0; j < i; j++) greetLines[j].classList.add('in');
     var line = greetLines[i];
     if (!line) return;
     line.classList.add('in');
-    if (reducedMotion) line.classList.add('instant');
+    if (reducedMotion || rebuildingVisuals) line.classList.add('instant');
     greetIndex = i + 1;
-    scrollGreetingToEnd();
+    if (!rebuildingVisuals && following) scrollGreetingToEnd();
   }
-  function scrollGreetingToEnd() {
+  function scrollGreetingToEnd(instant) {
+    if (instant) {
+      greeting.scrollTop = greeting.scrollHeight;
+      return;
+    }
     if (greeting && typeof greeting.scrollTo === 'function') {
       greeting.scrollTo({ top: greeting.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
     }
@@ -474,7 +512,7 @@
     if (restTitle) restTitle.classList.remove('show');
     if (reducedMotion) showCTA('Experience Again', replay);
     greetIndex = greetLines.length;
-    scrollGreetingToEnd();
+    if (!rebuildingVisuals) scrollGreetingToEnd();
     if (!wasShown && !finaleBurst) {
       finaleBurst = true;
       // Also fire when a skip or seek lands on the finale; this preserves
@@ -513,10 +551,11 @@
     var duration = Music.getDuration();
     var scale = duration ? duration / REFERENCE_DURATION : 1;
     var elapsed = Math.max(0, timelineTime - STORY_END);
-    setTrainTiming(trainMove, 17, 0, elapsed, scale);
-    setTrainTiming(trainFar, 20, 0, elapsed, scale);
-    setTrainTiming(trainMid, 20, 0, elapsed, scale);
-    setTrainTiming(trainForeground, 11, 0, elapsed, scale);
+    var trainLength = TRAIN_END - STORY_END;
+    setTrainTiming(trainMove, trainLength, 0, elapsed, scale);
+    setTrainTiming(trainFar, trainLength, 0, elapsed, scale);
+    setTrainTiming(trainMid, trainLength, 0, elapsed, scale);
+    setTrainTiming(trainForeground, trainLength, 0, elapsed, scale);
     trainWheels.forEach(function (wheel) {
       setTrainTiming(wheel, 1.1, 0, elapsed, scale);
     });
@@ -535,7 +574,7 @@
 
   /* ---------- Scene management ---------- */
   var storyDynamicClasses = [
-    'walking', 'beat-5', 'beat-12', 'beat-14', 'discovered', 'glowing',
+    'walking', 'beat-5', 'beat-12', 'beat-14', 'discovered', 'glowing', 'picked-up',
     'met', 'talking', 'singing', 'together', 'arrived', 'listening', 'home'
   ];
 
@@ -714,7 +753,9 @@
     resetVisuals();
     eventCursor = 0;
     timelineTime = time;
-    processEvents(time);
+    rebuildingVisuals = true;
+    try { processEvents(time); } finally { rebuildingVisuals = false; }
+    if (current === GREETING_INDEX) scrollGreetingToEnd(true);
     syncContinuousAnimations();
   }
 
@@ -802,7 +843,8 @@
     stopClock();
     timelineTime = REFERENCE_DURATION;
     if (!alreadyRendered) renderAt(REFERENCE_DURATION);
-    if (Music.isPlaying()) Music.pause();
+    // A buffering element is unpaused even though isPlaying() is false.
+    Music.pause();
     btnPause.hidden = true;
     btnSkip.hidden = true;
   }
@@ -825,7 +867,7 @@
       var duration = Music.getDuration();
       if (duration) {
         var moved = Music.seek(time * duration / REFERENCE_DURATION);
-        if (!moved && Music.isPlaying()) Music.pause();
+        if (!moved) Music.pause();
       }
     }
     seeking = false;
@@ -976,6 +1018,8 @@
   fileInput.addEventListener('change', function () {
     var f = fileInput.files && fileInput.files[0];
     if (!f) return;
+    // Allow selecting the same file again after a failed or interrupted load.
+    fileInput.value = '';
     if (introActive) cancelIntro();
     audioBlocked = false;
     if (started && clockRunning && !paused && !autoPaused) tick();
@@ -1077,6 +1121,7 @@
     audioBlocked = false;
     updatePausedUI();
     pendingReplacement = null;
+    musicNote.hidden = false;
     showToast('That file could not be played.');
     if (started && !paused && !autoPaused && !completed) {
       resetFallback(timelineTime);
@@ -1148,11 +1193,12 @@
   });
 
   /* ---------- Auto-pause when tab hidden ---------- */
-  document.addEventListener('visibilitychange', function () {
+  function handleBackgroundChange(hidden) {
     // snow.js has its own visibility listener; do not let it restart snow
     // while the visitor (or the journey) has explicitly paused everything.
-    if (!document.hidden && (paused || autoPaused)) Snow.stop();
-    if (document.hidden) {
+    if (!hidden && (paused || autoPaused)) Snow.stop();
+    if (hidden) {
+      Snow.stop();
       if (introActive) cancelIntro();
       if (!paused && started && !autoPaused && !completed) {
         if (clockRunning) tick();
@@ -1163,6 +1209,8 @@
         Snow.stop();
         Music.pause();
       }
+    } else if (!started && !paused && !reducedMotion) {
+      Snow.start();
     } else if (autoPaused) {
       autoPaused = false;
       updatePausedUI();
@@ -1173,7 +1221,11 @@
         startClock();
       }
     }
-  });
+  }
+  document.addEventListener('visibilitychange', function () { handleBackgroundChange(document.hidden); });
+  // Android may suspend or restore a tab through the back/forward cache.
+  window.addEventListener('pagehide', function () { handleBackgroundChange(true); });
+  window.addEventListener('pageshow', function () { if (!document.hidden) handleBackgroundChange(false); });
 
   /* ---------- PWA ---------- */
   if (navigator.serviceWorker && typeof navigator.serviceWorker.register === 'function' &&
@@ -1190,9 +1242,30 @@
 
   /* ---------- Init ---------- */
   document.body.classList.toggle('reduced-motion', reducedMotion);
+  window.addEventListener('resize', updateCaptionClearance);
+  if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+    window.visualViewport.addEventListener('resize', updateCaptionClearance);
+  }
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(updateCaptionClearance).observe(caption);
+  }
   Snow.init($('snow'));
   Snow.setReducedMotion(reducedMotion);
   if (!reducedMotion) Snow.start();
+  function updateMotionPreference(event) {
+    reducedMotion = !!event.matches;
+    document.body.classList.toggle('reduced-motion', reducedMotion);
+    Snow.setReducedMotion(reducedMotion);
+    if (!reducedMotion && !paused && !autoPaused && !document.hidden) Snow.start();
+    else Snow.stop();
+  }
+  if (motionPreference) {
+    if (typeof motionPreference.addEventListener === 'function') {
+      motionPreference.addEventListener('change', updateMotionPreference);
+    } else if (typeof motionPreference.addListener === 'function') {
+      motionPreference.addListener(updateMotionPreference);
+    }
+  }
   buildStars();
   splitGreeting();
   buildTimeline();

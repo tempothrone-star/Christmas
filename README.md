@@ -60,7 +60,7 @@ replace it.
    every caption, character entrance, scene change, train effect, ornament,
    and greeting reveal. The committed track has a 172.269-second reference
    timeline: story through 116 s, train through 128 s, celebration through
-   140 s, then the unchanged greeting and finale.
+   140 s, then the Christmas wish and finale.
 3. Visitors can also tap the **music-note button** to choose a file from their
    own device (nothing is uploaded). Choosing a file does not start playback
    before **Start**. A replacement track is proportionally fitted to the same
@@ -98,7 +98,7 @@ For the best experience, serve over **HTTPS** (required for PWA install).
 | **5 · The Friends’ Trail** | A lost traveller joins the group. The owl draws a map, everyone walks together under one small light, and the village sees the light coming home. The conductor appears at the trail’s end. |
 | **6 · The Magical Winter Train** | A cinematic 2D train ride of **12 seconds** (116–128 s), with parallax hills, a moonlit bridge, drifting steam and a waving conductor. New captions follow the conductor, the silver hills and the friends sharing stories aboard. |
 | **7 · The Christmas Celebration** | **12 seconds** (128–140 s). The friends share their little light with the dark tree, its branches glow ornament by ornament, the bunny and owl join the dancing, and the village brightens around them. |
-| **8 · The Final Greeting** | The background dims, snow keeps falling, and the unchanged greeting appears word by word during the final **32.269 seconds** — ending with a glowing **MERRY CHRISTMAS** and a snowfall burst. **Experience Again** replays. |
+| **8 · The Final Greeting** | The background dims, snow keeps falling, and the Christmas wish appears word by word during the final **32.269 seconds** — ending with a glowing **MERRY CHRISTMAS** and a snowfall burst. **Experience Again** replays. |
 
 During Lumi’s departure and the friends’ walk, duplicated SVG tree layers move
 at different speeds across the background, with a moving trail on the Friends’
