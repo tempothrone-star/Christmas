@@ -168,6 +168,57 @@
         </g>
       </symbol>
 
+      <!-- Little bunny -->
+      <symbol id="bunny" viewBox="0 0 120 110">
+        <g class="bunny-body">
+          <ellipse cx="46" cy="20" rx="7" ry="20" fill="#efe6da" transform="rotate(-8 46 20)"/>
+          <ellipse cx="74" cy="20" rx="7" ry="20" fill="#efe6da" transform="rotate(8 74 20)"/>
+          <ellipse cx="46" cy="22" rx="3.5" ry="13" fill="#f2b8c6" transform="rotate(-8 46 22)"/>
+          <ellipse cx="74" cy="22" rx="3.5" ry="13" fill="#f2b8c6" transform="rotate(8 74 22)"/>
+          <circle cx="90" cy="80" r="8" fill="#ffffff"/>
+          <ellipse cx="60" cy="74" rx="28" ry="24" fill="#efe6da"/>
+          <circle cx="60" cy="44" r="20" fill="#efe6da"/>
+          <ellipse cx="48" cy="96" rx="11" ry="6" fill="#e3d5c3"/>
+          <ellipse cx="72" cy="96" rx="11" ry="6" fill="#e3d5c3"/>
+          <circle cx="53" cy="42" r="2.8" fill="#33241a"/>
+          <circle cx="67" cy="42" r="2.8" fill="#33241a"/>
+          <circle cx="52" cy="41" r="1" fill="#ffffff"/>
+          <circle cx="66" cy="41" r="1" fill="#ffffff"/>
+          <path d="M57 48 L63 48 L60 52 Z" fill="#e88bb0"/>
+          <path d="M60 52 q0 3 -3 3 M60 52 q0 3 3 3" stroke="#33241a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M44 48 L34 46 M44 52 L35 54 M76 48 L86 46 M76 52 L85 54" stroke="#c9b8a3" stroke-width="1.4" stroke-linecap="round"/>
+          <ellipse cx="46" cy="52" rx="4" ry="2.5" fill="#f2b8c6" opacity="0.7"/>
+          <ellipse cx="74" cy="52" rx="4" ry="2.5" fill="#f2b8c6" opacity="0.7"/>
+          <path d="M44 62 Q60 68 76 62 L76 70 Q60 76 44 70 Z" fill="#2a6b4f"/>
+          <path d="M70 68 L78 68 L77 86 L69 86 Z" fill="#2a6b4f"/>
+        </g>
+      </symbol>
+
+      <!-- Little owl -->
+      <symbol id="owl" viewBox="0 0 110 120">
+        <g class="owl-body">
+          <path d="M30 30 L24 12 L42 22 Z" fill="#8a6b4f"/>
+          <path d="M80 30 L86 12 L68 22 Z" fill="#8a6b4f"/>
+          <ellipse cx="55" cy="70" rx="32" ry="38" fill="#9a7b5a"/>
+          <ellipse cx="55" cy="82" rx="18" ry="22" fill="#efe6da"/>
+          <path d="M42 74 q4 4 8 0 M52 78 q4 4 8 0 M62 74 q4 4 8 0" stroke="#c9b8a3" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="68" rx="8" ry="20" fill="#8a6b4f" transform="rotate(10 38 68)"/>
+          <ellipse cx="72" cy="68" rx="8" ry="20" fill="#8a6b4f" transform="rotate(-10 72 68)"/>
+          <circle cx="43" cy="38" r="11" fill="#efe6da"/>
+          <circle cx="67" cy="38" r="11" fill="#efe6da"/>
+          <g class="eyes">
+            <circle cx="43" cy="38" r="5" fill="#33241a"/>
+            <circle cx="67" cy="38" r="5" fill="#33241a"/>
+            <circle cx="41.5" cy="36.5" r="1.6" fill="#ffffff"/>
+            <circle cx="65.5" cy="36.5" r="1.6" fill="#ffffff"/>
+          </g>
+          <path d="M51 46 L59 46 L55 52 Z" fill="#e67e22"/>
+          <path d="M48 106 L48 112 M62 106 L62 112" stroke="#e67e22" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M36 18 Q55 8 74 18 L74 24 Q55 14 36 24 Z" fill="#c0392b"/>
+          <circle cx="55" cy="10" r="5" fill="#ffffff"/>
+        </g>
+      </symbol>
+
       <!-- The lost traveller -->
       <symbol id="traveller" viewBox="0 0 160 220">
         <rect x="58" y="158" width="16" height="40" fill="#2b3a4a"/>
@@ -353,8 +404,17 @@
           <use href="#pine" x="1120" y="382" width="72" height="108" style="--pine:#12293f"/>
           <path d="M0 540 Q600 505 1200 540 V675 H0 Z" fill="url(#snowGround)"/>
           <ellipse class="stage-glow" cx="600" cy="525" rx="380" ry="90" fill="url(#lanternGlow)"/>
-          <use href="#pine" x="-25" y="375" width="200" height="300" style="--pine:#0d2438"/>
-          <use href="#pine" x="1030" y="385" width="190" height="285" style="--pine:#0d2438"/>
+          <!-- Distant village and its star: dark at first, glowing once the light is shared -->
+          <g class="far-village">
+            <use href="#house" x="512" y="470" width="50" height="42" style="--house:#4a3a34;--roof:#33241f"/>
+            <use href="#house" x="574" y="478" width="40" height="34" style="--house:#3f4a5f;--roof:#2a2f3f"/>
+            <use href="#house" x="626" y="472" width="46" height="39" style="--house:#4a3a34;--roof:#33241f"/>
+            <path d="M598 478 L606 448 L614 478 Z" fill="#12332b"/>
+            <path class="village-star" d="M606 432 L608.5 439 L615 441.5 L608.5 444 L606 451 L603.5 444 L597 441.5 L603.5 439 Z" fill="#7d8aa0"/>
+            <circle class="village-halo" cx="606" cy="441.5" r="22" fill="url(#lanternGlow)"/>
+          </g>
+          <use href="#pine" x="-28" y="418" width="128" height="192" style="--pine:#0d2438"/>
+          <use href="#pine" x="1100" y="426" width="124" height="186" style="--pine:#0d2438"/>
           <use href="#star4" class="sparkle" x="350" y="600" width="13" height="13"/>
           <use href="#star4" class="sparkle s2" x="850" y="610" width="13" height="13"/>
         </svg>
@@ -375,6 +435,12 @@
         </div>
         <div class="char lantern-pos" id="char-lantern">
           <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern"/></svg>
+        </div>
+        <div class="char" id="char-bunny">
+          <svg viewBox="0 0 120 110" aria-hidden="true"><use href="#bunny"/></svg>
+        </div>
+        <div class="char" id="char-owl">
+          <svg viewBox="0 0 110 120" aria-hidden="true"><use href="#owl"/></svg>
         </div>
       </div>
       <p class="tap-hint" id="tap-hint">Tap to continue</p>
@@ -622,6 +688,12 @@
           <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern"/></svg>
         </div>
       </div>
+      <div class="char c4" id="c4-bunny">
+        <svg viewBox="0 0 120 110" aria-hidden="true"><use href="#bunny"/></svg>
+      </div>
+      <div class="char c4" id="c4-owl">
+        <svg viewBox="0 0 110 120" aria-hidden="true"><use href="#owl"/></svg>
+      </div>
     </section>
 
     <!-- ================= Scene 5 — The Final Greeting ================= -->
@@ -700,9 +772,16 @@
           <svg viewBox="0 0 90 120" aria-hidden="true"><use href="#lantern"/></svg>
         </div>
       </div>
+      <div class="char c5" id="c5-bunny">
+        <svg viewBox="0 0 120 110" aria-hidden="true"><use href="#bunny"/></svg>
+      </div>
+      <div class="char c5" id="c5-owl">
+        <svg viewBox="0 0 110 120" aria-hidden="true"><use href="#owl"/></svg>
+      </div>
       <div class="greeting" id="greeting-text">
         <p class="greet-line" data-greet>Greetings, my friend.</p>
         <p class="greet-line" data-greet>Thank you for giving a little part of your day to this small Christmas journey.</p>
+        <p class="greet-line" data-greet>If Lumi’s lantern could light a whole village, imagine what your small kindness can do for someone today.</p>
         <p class="greet-line greet-strong" data-greet>Anyways, MERRY CHRISTMAS!</p>
         <p class="greet-line" data-greet>To everyone who sees this, may life bring you adventures worth taking, laughter worth sharing, kindness worth spreading, and memories that stay with you long after the moment has passed.</p>
         <p class="greet-line" data-greet>May you never lose your sense of wonder, may you always find courage for the roads ahead, and may your journey through life be filled with beautiful surprises.</p>
@@ -717,6 +796,7 @@
   <!-- ============ Shared UI: caption, CTA, controls, progress ============ -->
   <div class="caption" id="caption" aria-hidden="true"><p id="caption-text"></p></div>
   <button class="btn cta" id="cta" type="button" hidden>Continue</button>
+  <p class="rest-title" id="rest-title" aria-hidden="true"></p>
 
   <div class="controls" role="group" aria-label="Experience controls">
     <button class="icon-btn" id="btn-sound" type="button" aria-label="Mute sound" aria-pressed="false">

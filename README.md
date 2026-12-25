@@ -1,10 +1,13 @@
 # A Little Christmas Journey
 
 An interactive, animated **Christmas greeting website** — a short 2D cartoon
-film you can play in the browser. A little fox named Lumi finds a glowing
-lantern, makes friends in the winter forest, shares its light with a lost
-traveller, rides a magical winter train, and ends with a warm Christmas
-greeting under a glowing tree.
+film you can play in the browser, lasting **about 1 minute 40 seconds**. On a
+quiet Christmas Eve the village star has gone dark, and a little fox named
+Lumi sets out to bring back the light. With a tiny lantern, a waiting
+snowman, a singing bird, a little bunny, a lost traveller and a watchful owl,
+Lumi learns that a light only grows brighter when it is shared. The friends
+ride a magical winter train, light the village tree together, and end with a
+warm Christmas greeting under a glowing star.
 
 Built with **vanilla HTML, CSS and JavaScript** — no build step, no
 dependencies, no 3D/WebGL. All artwork is original hand-crafted inline SVG.
@@ -61,10 +64,15 @@ For the best experience, serve over **HTTPS** (required for PWA install).
 | Scene | What happens |
 |---|---|
 | **1 · The Arrival** | A peaceful winter night, falling snow, a glowing village. “A little Christmas journey…” → **Begin the Journey**. |
-| **2 · The Christmas Story** | Lumi the fox finds a lantern, meets a snowman and a little bird, then helps a lost traveller find the way home. Tap to advance each beat. |
-| **3 · The Magical Winter Train** | A cinematic 2D train ride with parallax hills, a moonlit bridge, drifting steam and a waving conductor. |
-| **4 · The Christmas Celebration** | The village lights up, the tree glows ornament by ornament, and everyone gathers to celebrate. |
-| **5 · The Final Greeting** | The background dims, snow keeps falling, and the greeting appears word by word — ending with a glowing **MERRY CHRISTMAS** and a snowfall burst. **Experience Again** replays. |
+| **2 · The Christmas Story** | A **16-beat tale of about 76 seconds**. The village star has gone dark, and Lumi the fox sets out to bring back the light. Lumi finds a tiny lantern, meets a snowman who has waited all winter, a bird who sings of home, a little bunny who says “Wait for me!”, and a traveller who is far from home. Lumi shares the light, and it grows brighter because it is shared. High above, an owl smiles, and from the hill the village remembers that Christmas was never about the star, but about each other. Each line stays up long enough to be read, and you can tap to move on sooner. The lantern glow grows at each turning point, and the dark village star lights up when the light is shared. |
+| **3 · The Magical Winter Train** | A cinematic 2D train ride of about 15 seconds, with parallax hills, a moonlit bridge, drifting steam and a waving conductor. Everyone aboard is heading home for Christmas. |
+| **4 · The Christmas Celebration** | About 13 seconds. The friends share their little light with the dark tree, its branches glow ornament by ornament, and the bunny and owl join everyone beneath it. |
+| **5 · The Final Greeting** | The background dims, snow keeps falling, and the greeting appears word by word in about 10 seconds — ending with a glowing **MERRY CHRISTMAS** and a snowfall burst. **Experience Again** replays. |
+
+**Runtime:** the journey plays by itself in about **1 min 40 s to 1 min 55 s**,
+depending on how long the visitor lingers on the “Continue” buttons. The
+storybook transitions between scenes are fades, and each scene can be
+skipped at any time.
 
 **Controls (top-right):** sound on/off · add your own music · pause/resume ·
 skip. **Keyboard:** `Space` advance · `→` skip · `M` mute. Progress dots show
@@ -90,7 +98,8 @@ tools/generate-icons.mjs   Regenerates PNG icons: node tools/generate-icons.mjs
 ## Accessibility & performance
 
 - `prefers-reduced-motion` is respected: snowfall becomes static, the train
-  parks instead of moving, and story beats wait for a tap.
+  parks instead of moving, and story beats wait for a tap, so the reader sets
+  the pace.
 - Semantic landmarks, labelled controls, visible focus rings, an
   `aria-live` scene status, and a `<noscript>` fallback with the full greeting.
 - Animations use **transforms and opacity only**; snowfall is a single canvas
@@ -106,8 +115,8 @@ with and without the music file.
 
 ## Credits
 
-All characters (Lumi the fox, the snowman, the bird, the traveller, the
-conductor), the train, and every illustration are **original 2D artwork**
+All characters (Lumi the fox, the snowman, the bird, the bunny, the owl, the
+traveller, the conductor), the train, and every illustration are **original 2D artwork**
 created for this project. The train scene is an original tribute to the
 *feeling* of a magical Christmas train journey — it contains no movie
 footage, screenshots, logos, or copyrighted assets. Music is not bundled;

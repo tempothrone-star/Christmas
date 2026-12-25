@@ -84,6 +84,7 @@
   var toast = $('toast');
   var dots = Array.prototype.slice.call(document.querySelectorAll('.dot'));
   var sceneStatus = $('scene-status');
+  var restTitle = $('rest-title');
   var btnBegin = $('btn-begin');
   var btnSound = $('btn-sound');
   var btnMusic = $('btn-music');
@@ -104,6 +105,8 @@
   var charBird = $('char-bird');
   var charTraveller = $('char-traveller');
   var charLantern = $('char-lantern');
+  var charBunny = $('char-bunny');
+  var charOwl = $('char-owl');
 
   var current = 0;
   var started = false;
@@ -118,7 +121,7 @@
   function showCaption(text) {
     captionText.textContent = text;
     caption.classList.add('show');
-    caption.classList.remove('swap');
+    caption.classList.remove('swap', 'rest');
     void caption.offsetWidth; // restart animation
     caption.classList.add('swap');
   }
@@ -129,11 +132,15 @@
     cta.textContent = label;
     ctaCallback = cb;
     cta.hidden = false;
-    hideCaption();
+    // Keep the last line of the story on screen, lifted above the button.
+    if (captionText.textContent) caption.classList.add('rest');
+    if (restTitle && restTitle.textContent) restTitle.classList.add('show');
   }
   function hideCTA() {
     cta.hidden = true;
     ctaCallback = null;
+    caption.classList.remove('rest');
+    if (restTitle) restTitle.classList.remove('show');
   }
   function showToast(msg) {
     toast.textContent = msg;
@@ -173,53 +180,126 @@
     });
   }
 
-  /* ---------- Scene 2: story beats ---------- */
+  /* ---------- Scene 2: story beats (~1 min 40 s) ---------- */
+  /* Chapter titles shown while a scene waits on its button. */
+  var storyChapters = [
+    'The dark star', 'The dark star', 'The dark star',
+    'A tiny lantern', 'A tiny lantern',
+    'The waiting snowman', 'The waiting snowman',
+    'A song about home', '“Wait for me!”',
+    'The lost traveller', 'The lost traveller',
+    'No one walks alone', 'One small light',
+    'The light that was shared', 'The village remembers',
+    'The meaning of Christmas'
+  ];
+
   var beats = [
     {
-      text: 'On a quiet Christmas Eve, a little fox named Lumi found something glowing in the snow…',
+      text: 'In a forest wrapped in snow, there lived a little fox named Lumi, who had never seen the village’s great Christmas tree.',
       setup: function () {
         charFox.classList.add('in');
-        charLantern.classList.add('in');
       }
     },
     {
-      text: 'Deep in the forest, Lumi met a snowman who had been waiting all winter for a friend.',
+      text: 'Every Christmas Eve its star shone over the forest. But this year, the star had gone dark.',
+      setup: function () {}
+    },
+    {
+      text: 'So Lumi set out through the snow, carrying nothing but a question: how does one small fox bring back the light?',
+      setup: function () {
+        scene2.classList.add('walking');
+      }
+    },
+    {
+      text: 'Halfway through the forest, Lumi found a tiny lantern glowing in the snow, left behind by a traveller long ago.',
+      setup: function () {
+        charLantern.classList.add('in');
+        scene2.classList.remove('walking');
+      }
+    },
+    {
+      text: 'It was small. It was fragile. But it was warm. And sometimes, that is enough.',
+      setup: function () {
+        scene2.classList.add('beat-5');
+      }
+    },
+    {
+      text: 'Deep in the pines, Lumi met a snowman who had stood watch all winter, hoping that someone would come.',
       setup: function () {
         charSnowman.classList.add('in');
       }
     },
     {
-      text: 'A tiny bird joined them, singing the sweetest winter song.',
+      text: '“The star is dark,” said the snowman. “Will the village still celebrate?” Lumi smiled. “Then we shall bring the light to them.”',
+      setup: function () {}
+    },
+    {
+      text: 'A tiny bird landed on the snowman’s hat and sang the sweetest winter song, a song about home.',
       setup: function () {
         charBird.classList.add('in');
       }
     },
     {
-      text: 'Then, through the trees, came a traveller who had lost their way in the snow.',
+      text: 'A little bunny hopped out of the snow. “Wait for me!” For some journeys are better together.',
+      setup: function () {
+        charBunny.classList.add('in');
+      }
+    },
+    {
+      text: 'Then came a traveller who had lost their way, cold, tired, and far from home.',
       setup: function () {
         charTraveller.classList.add('in');
       }
     },
     {
-      text: 'Lumi shared the lantern’s light — and together, they found the way home.',
+      text: '“I followed a light that kept fading,” the traveller whispered. “I don’t think I’ll make it home for Christmas.”',
+      setup: function () {}
+    },
+    {
+      text: 'Lumi held up the lantern. “Then walk with us. No one should walk alone in the dark.”',
       setup: function () {
         charTraveller.classList.add('happy');
         charLantern.classList.add('shared');
-        scene2.classList.add('beat-5');
+        scene2.classList.add('beat-12');
       }
     },
     {
-      text: 'Sometimes, the smallest light can make the darkest journey feel brighter. And sometimes, the greatest Christmas gift is simply being there for someone.',
+      text: 'So they walked on, the fox, the snowman, the bird, the bunny, and the traveller, sharing one small light.',
+      setup: function () {
+        scene2.classList.add('walking');
+      }
+    },
+    {
+      text: 'The light grew brighter, not because the lantern had changed, but because it was shared. High above, a little owl smiled.',
+      setup: function () {
+        scene2.classList.remove('walking');
+        charOwl.classList.add('in');
+        scene2.classList.add('beat-14');
+      }
+    },
+    {
+      text: 'From the hill, the village saw the light coming, and remembered that Christmas was never about the star. It was about each other.',
+      setup: function () {}
+    },
+    {
+      text: 'Sometimes the smallest light makes the darkest journey brighter. And the greatest gift is simply being there for someone.',
       setup: function () {}
     }
   ];
 
+  function beatDuration(text, last) {
+    // Reading pace: a little over 4 words per second, with a comfortable
+    // minimum, so every line can be read before the next one arrives.
+    var words = text.trim().split(/\s+/).length;
+    return Math.max(3500, words * 200 + 850) + (last ? 1200 : 0);
+  }
   function showBeat(i) {
     beatIndex = i;
     showCaption(beats[i].text);
     beats[i].setup();
+    if (restTitle && storyChapters[i]) restTitle.textContent = storyChapters[i];
     if (!reducedMotion) {
-      scheduler.after(i === beats.length - 1 ? 7500 : 5200, nextBeat);
+      scheduler.after(beatDuration(beats[i].text, i === beats.length - 1), nextBeat);
     }
   }
   function nextBeat() {
@@ -236,20 +316,25 @@
   /* ---------- Scene 3: train ---------- */
   function enterTrain() {
     scene3.classList.add('running');
+    if (restTitle) restTitle.textContent = 'The winter train';
     scheduler.after(1500, function () {
+      showCaption('Far away, a winter train raced through the snow — carrying everyone home for Christmas.');
+    });
+    scheduler.after(6200, function () {
       showCaption('Some journeys are remembered not because of where they take us, but because of the wonder we find along the way.');
     });
-    scheduler.after(7000, function () {
+    scheduler.after(11000, function () {
       showCTA('Continue', function () { goToScene(3); });
     });
     if (!reducedMotion) {
-      scheduler.after(18000, function () { goToScene(3); });
+      scheduler.after(15000, function () { goToScene(3); });
     }
   }
 
   /* ---------- Scene 4: celebration ---------- */
   function enterCelebration() {
     scene4.classList.add('celebration-on');
+    if (restTitle) restTitle.textContent = 'The light comes home';
     var orns = scene4.querySelectorAll('.orn');
     orns.forEach(function (orn, i) {
       scheduler.after(600 + i * 140, function () {
@@ -261,16 +346,19 @@
       if (star) star.classList.add('lit');
     });
     scheduler.after(900, function () {
-      showCaption('And so, the little village lit up for Christmas…');
+      showCaption('The friends reached the village — and shared their little light with the dark tree.');
     });
-    scheduler.after(6500, function () {
-      showCaption('…and everyone gathered beneath the tree to celebrate.');
+    scheduler.after(4600, function () {
+      showCaption('And one by one, its branches began to glow… brighter than any star had ever shone.');
     });
-    scheduler.after(9000, function () {
+    scheduler.after(7900, function () {
+      showCaption('No one walked alone, and no light was wasted. That is how Christmas found its way back.');
+    });
+    scheduler.after(10400, function () {
       showCTA('Continue', function () { goToScene(4); });
     });
     if (!reducedMotion) {
-      scheduler.after(14000, function () { goToScene(4); });
+      scheduler.after(13500, function () { goToScene(4); });
     }
   }
 
@@ -282,7 +370,7 @@
       words.forEach(function (w, idx) {
         var span = document.createElement('span');
         span.textContent = w;
-        span.style.transitionDelay = (idx * 55) + 'ms';
+        span.style.transitionDelay = (idx * 40) + 'ms';
         line.appendChild(span);
         line.appendChild(document.createTextNode(' '));
       });
@@ -296,7 +384,7 @@
     var line = greetLines[greetIndex++];
     line.classList.add('in');
     var words = line.querySelectorAll('span').length;
-    scheduler.after(words * 55 + 1600, revealNextLine);
+    scheduler.after(words * 40 + 700, revealNextLine);
   }
   function scrollGreetingToEnd() {
     var el = $('greeting-text');
@@ -322,17 +410,19 @@
   }
   function enterGreeting() {
     greetIndex = 0;
-    scheduler.after(1200, revealNextLine);
+    if (restTitle) restTitle.textContent = 'A wish for you';
+    scheduler.after(700, revealNextLine);
   }
 
   /* ---------- Scene management ---------- */
   function cleanupScene(i) {
     hideCaption();
     hideCTA();
+    captionText.textContent = '';
     if (i === 1) {
       beatIndex = -1;
-      scene2.classList.remove('beat-5');
-      [charFox, charSnowman, charBird, charTraveller, charLantern].forEach(function (el) {
+      scene2.classList.remove('beat-5', 'beat-12', 'beat-14', 'walking');
+      [charFox, charSnowman, charBird, charTraveller, charLantern, charBunny, charOwl].forEach(function (el) {
         el.classList.remove('in');
       });
       charTraveller.classList.remove('happy');
