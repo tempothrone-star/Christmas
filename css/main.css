@@ -434,8 +434,8 @@ body.intro-active .intro-bird .chirp-wave-two { animation-delay: 0.16s; }
   transform-origin: 0 0;
   will-change: transform;
 }
-.scene-story.walking .village-parallax { animation: walkingScenery 22s linear infinite; }
-.scene-friends.walking .village-parallax { animation-duration: 14s; }
+.scene-story.active .village-parallax { animation: walkingScenery 22s linear infinite; }
+.scene-friends.active .village-parallax { animation-duration: 14s; }
 @keyframes walkingScenery {
   from { transform: translateX(0); }
   to { transform: translateX(-1200px); }

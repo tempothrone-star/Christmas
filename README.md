@@ -184,8 +184,8 @@ in MERRY CHRISTMAS. The visual cue times are reference timings inferred from
 the audio signal, not ear-verified lyric timecodes.
 
 After changing `index.html`, `css/` or `js/`, bump the version in `CACHE` at
-the top of `sw.js` (the current release is `v9`; the next change should use
-`v10`). Otherwise visitors who already opened the site keep seeing the
+the top of `sw.js` (the current release is `v10`; the next change should use
+`v11`). Otherwise visitors who already opened the site keep seeing the
 previous version.
 
 ## Credits

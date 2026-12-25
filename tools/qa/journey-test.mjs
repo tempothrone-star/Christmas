@@ -67,7 +67,7 @@ console.log('--- Android compatibility safeguards ---');
   check('audio manager and controller expose gesture-time playback', audio.includes('playFromGesture') && audio.includes('allowLoading') && (controller.match(/Music\.playFromGesture\(\)/g) || []).length >= 3);
   check('tap-to-continue prompts are removed', !html.includes('tap-hint') && !/Tap to (move on|Continue)/i.test(html));
   check('bird intro and organic animation assets are present', html.includes('intro-bird') && css.includes('introChirpBird') && css.includes('birdFlutter') && css.includes('walkBob') && fs.existsSync(path.join(ROOT, 'assets/audio/birds-chirp.wav')));
-  check('village houses move with the walking scenery', html.includes('village-parallax') && html.includes('id="village-walk-row"') && html.includes('id="trail-village-walk-row"') && css.includes('.scene-story.walking .village-parallax'));
+  check('village houses move from scene start with the scenery', html.includes('village-parallax') && html.includes('id="village-walk-row"') && html.includes('id="trail-village-walk-row"') && css.includes('.scene-story.active .village-parallax'));
 }
 
 const expectedBeats = [
