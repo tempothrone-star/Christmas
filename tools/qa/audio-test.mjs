@@ -17,7 +17,7 @@ console.log('--- A. snowman.mp3 is present (the repo as it is now) ---');
   check('track reported ready', b.window.Music.trackReady() === true);
   check('music is NOT playing before any user gesture (no autoplay)', b.audios[0].paused === true && plays(b) === 0);
   check('starts at zero volume', b.audios[0].volume === 0);
-  check('looping enabled', b.audios[0].loop === true);
+  check('looping disabled so the track can end the journey cleanly', b.audios[0].loop === false);
   check('“music not found” hint stays hidden', $('music-note').hidden === true);
 
   $('btn-begin').click(); await settle(300);

@@ -15,8 +15,8 @@ npm run decode-audio # decodes assets/audio/snowman.mp3 and reports what is in i
 
 | File | What it checks |
 |---|---|
-| `journey-test.mjs` | All five scenes, the 16 story beats, replay, controls, keyboard, reduced motion, and environments without animation frames or a service worker. Runs the journey twice, with the music file present and missing. |
-| `audio-test.mjs` | Music present, missing, undecodable, or blocked by autoplay policy; mute, pause, resume and the visitor's own file. |
+| `journey-test.mjs` | All five scenes, the 16 story beats, the 172.269 s reference timeline, replay, controls, keyboard, reduced motion, audio-`currentTime` synchronization, backward seeks, proportional visitor-track fitting, track end, accelerated scheduler fallback, and environments without animation frames or a service worker. Runs the journey with the music file present and missing. |
+| `audio-test.mjs` | Music present, missing, undecodable, or blocked by autoplay policy; disabled looping, mute, pause, resume and the visitor's own file. |
 | `fade-test.mjs` | The volume fade, driven by a controlled clock: gradual, reaches the exact target, and completes even when animation frames stall or do not exist. |
 | `sw-test.mjs` | The service worker: precache, cache versioning, audio and Range requests left to the browser, offline behaviour. |
 | `decode.mjs` | Decodes the committed MP3 and reports its duration, loudness and any decoding errors. |

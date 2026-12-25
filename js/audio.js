@@ -16,7 +16,9 @@
   var STUCK_FADE_MS = 150;
 
   var audio = new Audio();
-  audio.loop = true;
+  // The journey is timed to one pass of the track. Looping would make the
+  // story clock jump backwards when the song ends.
+  audio.loop = false;
   audio.preload = 'auto';
   audio.volume = 0;
 
@@ -27,16 +29,57 @@
   var loadTimer = null;
   var reportedMissing = false;
 
-  var listeners = { ready: [], missing: [], error: [] };
+  var listeners = { ready: [], missing: [], error: [], timeupdate: [], seeked: [], ended: [], durationchange: [] };
 
   function on(event, fn) {
-    if (listeners[event]) listeners[event].push(fn);
+    if (listeners[event] && typeof fn === 'function') listeners[event].push(fn);
   }
 
-  function emit(event) {
+  function emit(event, value) {
     var list = listeners[event] || [];
     for (var i = 0; i < list.length; i++) {
-      try { list[i](); } catch (e) { /* never break playback */ }
+      try { list[i](value); } catch (e) { /* never break playback */ }
+    }
+  }
+
+  function finiteNumber(value) {
+    return typeof value === 'number' && isFinite(value) ? value : null;
+  }
+
+  function sourceName() {
+    return objectUrl || DEFAULT_SRC;
+  }
+
+  function getCurrentTime() {
+    var value = finiteNumber(audio.currentTime);
+    return value === null ? 0 : Math.max(0, value);
+  }
+
+  function getDuration() {
+    if (!hasTrack) return null;
+    var value = finiteNumber(audio.duration);
+    return value !== null && value > 0 ? value : null;
+  }
+
+  function isPlaying() {
+    return hasTrack && !audio.paused && !audio.ended;
+  }
+
+  function hasEnded() {
+    return hasTrack && !!audio.ended;
+  }
+
+  function seek(seconds) {
+    if (!hasTrack) return false;
+    var duration = getDuration();
+    var target = finiteNumber(seconds);
+    if (target === null) return false;
+    target = Math.max(0, duration === null ? target : Math.min(target, duration));
+    try {
+      audio.currentTime = target;
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -109,11 +152,18 @@
   // Attempt playback. Must be called from (or after) a user gesture.
   function play() {
     if (!hasTrack) return false;
-    var p = audio.play();
+    var source = sourceName();
+    var p;
+    try {
+      p = audio.play();
+    } catch (e) {
+      emit('error', source);
+      return false;
+    }
     if (p && typeof p.catch === 'function') {
       p.catch(function () {
         // Autoplay policies or device issues: stay silent, no crash.
-        emit('error');
+        emit('error', source);
       });
     }
     fadeToVolume(desiredVolume(), 2500);
@@ -126,8 +176,17 @@
 
   function resume() {
     if (hasTrack && audio.paused) {
-      var p = audio.play();
-      if (p && typeof p.catch === 'function') p.catch(function () {});
+      var source = sourceName();
+      var p;
+      try {
+        p = audio.play();
+      } catch (e) {
+        emit('error', source);
+        return;
+      }
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () { emit('error', source); });
+      }
       fadeToVolume(desiredVolume(), 1200);
     }
   }
@@ -154,12 +213,12 @@
     clearLoadTimer();
     if (!reportedMissing) {
       reportedMissing = true;
-      emit('missing');
+      emit('missing', sourceName());
     }
   }
 
   function setSourceFromFile(file) {
-    if (!file) return;
+    if (!file) return null;
     var previous = objectUrl;
     objectUrl = URL.createObjectURL(file);
     usingDefault = false;
@@ -167,12 +226,15 @@
     reportedMissing = false;
     clearLoadTimer();
     stopFade();
+    audio.pause();
+    try { audio.currentTime = 0; } catch (e) { /* metadata may not be available yet */ }
     audio.volume = 0;
     audio.src = objectUrl;
     if (previous) {
       try { URL.revokeObjectURL(previous); } catch (e) { /* already released */ }
     }
     audio.load();
+    return objectUrl;
   }
 
   function trackReady() { return hasTrack; }
@@ -182,7 +244,7 @@
     if (!hasTrack) {
       hasTrack = true;
       reportedMissing = false;
-      emit('ready');
+      emit('ready', sourceName());
     }
   });
 
@@ -192,8 +254,21 @@
     if (usingDefault && !objectUrl) {
       reportMissing();
     } else {
-      emit('error');
+      emit('error', sourceName());
     }
+  });
+
+  audio.addEventListener('timeupdate', function () {
+    emit('timeupdate', getCurrentTime());
+  });
+  audio.addEventListener('seeked', function () {
+    emit('seeked', getCurrentTime());
+  });
+  audio.addEventListener('durationchange', function () {
+    emit('durationchange', getDuration());
+  });
+  audio.addEventListener('ended', function () {
+    emit('ended', sourceName());
   });
 
   // Begin watching the default asset.
@@ -210,6 +285,11 @@
     setMuted: setMuted,
     isMuted: isMuted,
     setSourceFromFile: setSourceFromFile,
-    trackReady: trackReady
+    trackReady: trackReady,
+    getCurrentTime: getCurrentTime,
+    getDuration: getDuration,
+    isPlaying: isPlaying,
+    hasEnded: hasEnded,
+    seek: seek
   };
 })();

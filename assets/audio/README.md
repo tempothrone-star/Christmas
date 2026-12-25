@@ -14,17 +14,38 @@ assets/audio/snowman.mp3
 |---|---|
 | Size | 2,589,077 bytes (about 2.5 MB) |
 | Format | MP3, 44.1 kHz, stereo, variable bitrate, about 128 kbit/s on average |
-| Length | about 2 minutes 52 seconds |
+| Length | 172.269 seconds (2:52.269), measured by decoding the committed MP3 |
 | Loudness | even and mastered; fades in over the first two seconds and out at the end |
 
-The track loops, and it is longer than the journey, so it finishes naturally
-shortly after the final greeting. The file's embedded tags show it was
-recorded from an Apple streaming session and re-encoded. That is worth
-knowing, because **a recording of a commercially released song usually needs
-a licence to be published**, for example under the songwriting and recording
-rights. This repository is public, so make sure you have the right to share
-this file before deploying or sharing the link. If not, replace it below with
-music you are allowed to use.
+The track plays **once**; it does not loop. The journey uses the MP3's
+`audio.currentTime` as its master clock for the complete five-scene
+experience. The reference timeline is:
+
+| Reference time | Scene / effect |
+|---|---|
+| 0–116 s | The 16-beat, 304-word Christmas story and its character/glow changes |
+| 116–128 s | The magical winter train and its captions |
+| 128–140 s | The celebration, captions, ornaments and tree star |
+| 140–172.269 s | The unchanged greeting, finale and **Experience Again** button |
+
+These are reference cue times inferred from the recording's signal, not
+verified lyric timecodes; the development environment could not play or hear
+the recording. If exact lyrical accents matter, retime the cues in
+`js/main.js` after listening to the track.
+
+A visitor-supplied track is fitted **proportionally**: its duration maps to
+the same 172.269-second reference timeline. Replacing a track preserves the
+current fractional journey position. If no track can play, the pausable
+wall-clock scheduler provides the fallback. Pause/resume, forward/backward
+seeking, replacement, and track end do not restart or loop the story.
+
+The file's embedded tags show it was recorded from an Apple streaming session
+and re-encoded. That is worth knowing, because **a recording of a
+commercially released song usually needs a licence to be published**, for
+example under the songwriting and recording rights. This repository is
+public, so make sure you have the right to share this file before deploying
+or sharing the link. If not, replace it below with music you are allowed to
+use.
 
 ## Replacing the music
 
@@ -32,13 +53,26 @@ music you are allowed to use.
 2. Replace the file at `assets/audio/snowman.mp3` (exact name, lowercase).
 3. Commit, redeploy and hard-refresh the site. Music will start when the
    visitor taps **“Begin the Journey”** (browsers require a user gesture
-   before audio).
+   before audio). The new file's duration is detected automatically and the
+   whole timeline is scaled proportionally; no timeline edit is needed for a
+   replacement track.
 
 ## Alternative: visitors can add their own music
 
 Every visitor can tap the **music-note button** (top-right) and pick an audio
 file from their own device. It plays immediately for them — nothing is uploaded
-anywhere; the file stays on their device.
+anywhere; the file stays on their device. If the journey is already running,
+the new file joins at the same fractional position and is time-fitted to that
+position rather than restarting the story.
+
+## Timeline integration
+
+`js/audio.js` exposes `getCurrentTime()`, `getDuration()`, `isPlaying()`,
+`hasEnded()`, and `seek(seconds)` on `window.Music`. `js/main.js` converts
+playback seconds to reference seconds with `referenceTime = currentTime ×
+172.269 / duration`; seeking uses the inverse mapping. The `timeupdate`,
+`seeked`, `durationchange`, and `ended` events are forwarded for integrations
+and tests. Audio is never cached by the service worker.
 
 ## Hosting the file elsewhere
 

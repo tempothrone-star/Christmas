@@ -1,12 +1,25 @@
-/* Full journey run-through for the current 16-beat story, with audio present and missing. */
+/* Full journey run-through for the 16-beat story and the 2:52 reference timeline,
+   with audio present and missing. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { boot, check, summary, sleep, ROOT } from './harness.mjs';
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const REF = 172.269;
+const activeScene = (b) => [...b.document.querySelectorAll('.scene')].findIndex((s) => s.classList.contains('active'));
+const pick = (b, name) => {
+  const input = b.$('music-file');
+  Object.defineProperty(input, 'files', { value: [{ name }], configurable: true });
+  input.dispatchEvent(new b.window.Event('change'));
+};
+const seekReference = async (b, reference) => {
+  const audio = b.audios[0];
+  audio.currentTime = reference * audio.duration / REF;
+  await sleep(70);
+};
 
-console.log('--- Timing budget (about 1 min 40 s) ---');
+console.log('--- Timing budget (the committed 2:52 track) ---');
 {
   const src = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
   const texts = [...src.matchAll(/text: '((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\u2019/g, '’').replace(/\\'/g, "'"));
@@ -14,15 +27,22 @@ console.log('--- Timing budget (about 1 min 40 s) ---');
   check('every beat is 8–32 words (readable)', texts.every((t) => { const w = t.split(/\s+/).length; return w >= 8 && w <= 32; }));
   const words = texts.reduce((a, t) => a + t.split(/\s+/).length, 0);
   check('story is at least 300 words (' + words + ')', words >= 300);
-  const beatDur = (t, last) => Math.max(3500, t.split(/\s+/).length * 200 + 850) + (last ? 1200 : 0);
-  const story = texts.reduce((a, t, i) => a + beatDur(t, i === texts.length - 1), 0) / 1000;
+  const constant = (name) => Number(new RegExp('var ' + name + ' = ([0-9.]+);').exec(src)[1]);
+  const total = constant('REFERENCE_DURATION');
+  const storyEnd = constant('STORY_END');
+  const trainEnd = constant('TRAIN_END');
+  const celebrationEnd = constant('CELEBRATION_END');
+  const story = storyEnd;
+  const train = trainEnd - storyEnd;
+  const celeb = celebrationEnd - trainEnd;
+  const greeting = total - celebrationEnd;
   const lines = [...html.matchAll(/data-greet[^>]*>([^<]+)</g)].map((m) => m[1]);
-  const greeting = (700 + lines.reduce((a, l) => a + l.trim().split(/\s+/).length * 40 + 700, 0) + 1200) / 1000;
-  const train = Number(/enterTrain[\s\S]*?scheduler\.after\((\d+), function \(\) \{ goToScene\(3\); \}\);/.exec(src)[1]) / 1000;
-  const celeb = Number(/enterCelebration[\s\S]*?scheduler\.after\((\d+), function \(\) \{ goToScene\(4\); \}\);/.exec(src)[1]) / 1000;
-  const total = story + train + celeb + greeting;
-  console.log('  info  story ' + story.toFixed(1) + 's | train ' + train + 's | celebration ' + celeb + 's | greeting ' + greeting.toFixed(1) + 's | TOTAL ' + total.toFixed(1) + 's (' + Math.floor(total / 60) + 'm ' + Math.round(total % 60) + 's)');
-  check('whole journey lasts 95–115 s (about 1:40)', total >= 95 && total <= 115);
+  const greetingWords = lines.reduce((a, l) => a + l.trim().split(/\s+/).length, 0);
+  check('greeting is preserved verbatim (97 words)', greetingWords === 97);
+  check('reference timeline matches the decoded MP3 (172.269 s)', Math.abs(total - 172.269) < 0.001);
+  check('scene boundaries are ordered and fit the track', storyEnd > 0 && trainEnd > storyEnd && celebrationEnd > trainEnd && celebrationEnd < total);
+  console.log('  info  story ' + story.toFixed(1) + 's | train ' + train.toFixed(1) + 's | celebration ' + celeb.toFixed(1) + 's | greeting/finale ' + greeting.toFixed(1) + 's | TOTAL ' + total.toFixed(3) + 's (' + Math.floor(total / 60) + 'm ' + (total % 60).toFixed(3) + 's)');
+  check('whole journey lasts 2:52 (170–174 s)', total >= 170 && total <= 174);
 }
 
 /* ================================================================ */
@@ -115,6 +135,64 @@ console.log('\n--- prefers-reduced-motion ---');
   check('replay returns to scene 1', active() === 0);
   check('music still works with reduced motion', b.window.Music.trackReady() === true);
   check('no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
+}
+
+console.log('\n--- audio.currentTime drives the whole timeline ---');
+{
+  const b = boot({ audioMode: 'present' }); const { $ } = b;
+  const cap = () => $('caption-text').textContent;
+  await sleep(30);
+  $('btn-begin').click(); await sleep(40);
+  await seekReference(b, 40);
+  check('40 s reference cue shows the snowman story beat', activeScene(b) === 1 && cap().includes('snowman'));
+  check('the fake MP3 clock is being read directly', Math.abs(b.audios[0].currentTime - 40) < 0.2, 'currentTime=' + b.audios[0].currentTime);
+  await seekReference(b, 120);
+  check('120 s reference cue enters the train scene', activeScene(b) === 2 && $('scene-3').classList.contains('running'));
+  await seekReference(b, 50);
+  check('backward seek rebuilds earlier characters and caption', activeScene(b) === 1 && cap().includes('said the snowman') && !$('char-bird').classList.contains('in'));
+  await seekReference(b, 145);
+  check('145 s reference cue enters the unchanged greeting', activeScene(b) === 4 && b.document.querySelector('[data-greet]').classList.contains('in'));
+  await seekReference(b, 170);
+  check('late reference cues show the finale and replay CTA', $('finale').classList.contains('show') && !$('cta').hidden && $('cta').textContent === 'Experience Again');
+  b.audios[0].finish(); await sleep(40);
+  check('track end pauses cleanly at the completed finale', b.audios[0].paused && $('finale').classList.contains('show') && $('cta').textContent === 'Experience Again');
+  check('audio-clock run has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
+}
+
+console.log('\n--- visitor music is fitted proportionally ---');
+{
+  const b = boot({ audioMode: 'present', visitorDuration: 100 }); const { $ } = b;
+  const cap = () => $('caption-text').textContent;
+  await sleep(30);
+  $('btn-begin').click(); await sleep(40);
+  await seekReference(b, 60);
+  const before = cap();
+  pick(b, 'short-song.mp3'); await sleep(120);
+  check('visitor file supplies a different duration', b.audios[0].duration === 100);
+  check('replacement preserves fractional journey progress', Math.abs(b.audios[0].currentTime / b.audios[0].duration - 60 / REF) < 0.03, 'fraction=' + (b.audios[0].currentTime / b.audios[0].duration));
+  check('replacement keeps the current story caption', activeScene(b) === 1 && cap() === before, cap());
+  await seekReference(b, 120);
+  const trainMove = $('scene-3').querySelector('.train-move');
+  check('continuous train animation duration is proportionally scaled', Math.abs(parseFloat(trainMove.style.animationDuration) - 17 * 100 / REF) < 0.001, trainMove.style.animationDuration);
+  check('continuous train animation phase follows the reference clock', Math.abs(parseFloat(trainMove.style.animationDelay) + 4 * 100 / REF) < 0.1, trainMove.style.animationDelay);
+  await seekReference(b, 128);
+  check('the same reference cue maps onto the shorter track', activeScene(b) === 3 && $('scene-4').classList.contains('celebration-on'));
+  b.audios[0].finish(); await sleep(40);
+  check('short visitor track ends at the finale, not a loop', b.audios[0].paused && $('finale').classList.contains('show') && b.audios[0].loop === false);
+  check('replacement run has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
+}
+
+console.log('\n--- scheduler fallback advances without a playable track ---');
+{
+  const b = boot({ audioMode: 'missing', clockScale: 100 }); const { $ } = b;
+  await sleep(30);
+  $('btn-begin').click();
+  const first = $('caption-text').textContent;
+  await sleep(140);
+  check('fallback clock advances the story while audio is paused', activeScene(b) === 1 && $('caption-text').textContent !== first && b.audios[0].paused);
+  check('fallback never attempts playback', b.log.filter((l) => l.startsWith('play()')).length === 0);
+  $('btn-pause').click();
+  check('fallback run has no uncaught errors', b.errors.length === 0, JSON.stringify(b.errors));
 }
 
 console.log('\n--- Fragile environments no longer break the page ---');

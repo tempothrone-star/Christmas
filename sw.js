@@ -4,7 +4,7 @@
    Versioning note: the cache name must change whenever index.html, the
    stylesheet or the scripts change, otherwise returning visitors keep the
    old copy. Bump the number below with each release. */
-const CACHE = 'christmas-journey-v2';
+const CACHE = 'christmas-journey-v3';
 const CORE = [
   './',
   'index.html',

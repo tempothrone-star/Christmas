@@ -171,7 +171,7 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         stop();
-      } else if (!reducedMotion) {
+      } else if (!reducedMotion && !document.body.classList.contains('paused')) {
         start();
       }
     });

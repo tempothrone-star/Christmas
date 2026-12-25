@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = (process.env.SITE_ROOT || fileURLToPath(new URL('../..', import.meta.url))).replace(/\/$/, '');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function boot({ reduced = false, audioMode = 'present', autoplayBlocked = false, raf = 'native', serviceWorker = false } = {}) {
+export function boot({ reduced = false, audioMode = 'present', autoplayBlocked = false, raf = 'native', serviceWorker = false, defaultDuration = 172.269, visitorDuration = 100, clockScale = 1 } = {}) {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const errors = [];
   const log = [];
@@ -20,6 +20,17 @@ export function boot({ reduced = false, audioMode = 'present', autoplayBlocked =
   const media = { reduced, listeners: [] };
   window.__media = media;
   window.matchMedia = (q) => ({ matches: reduced && /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return false; } });
+  // Optional deterministic time acceleration for the no-audio scheduler test.
+  // The fake media element uses this same clock, so present/missing modes stay
+  // faithful to one another when a test opts into acceleration.
+  if (clockScale !== 1) {
+    const nativeNow = window.performance.now.bind(window.performance);
+    const nativeSetInterval = window.setInterval.bind(window);
+    window.performance.now = () => nativeNow() * clockScale;
+    window.setInterval = (fn, ms, ...args) => nativeSetInterval(fn, ms / clockScale, ...args);
+  }
+  const now = () => window.performance && typeof window.performance.now === 'function'
+    ? window.performance.now() : Date.now();
   window.HTMLCanvasElement.prototype.getContext = function () {
     return { setTransform() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {}, globalAlpha: 1, fillStyle: '' };
   };
@@ -38,13 +49,32 @@ export function boot({ reduced = false, audioMode = 'present', autoplayBlocked =
   class FakeAudio {
     constructor() {
       this._h = {}; this.volume = 1; this.loop = false; this.preload = ''; this.paused = true;
-      this._src = ''; this.currentTime = 0; this._objectUrl = false; this._readyState = 0;
+      this._src = ''; this._currentTime = 0; this._objectUrl = false; this._readyState = 0;
+      this._duration = defaultDuration; this._playStartedAt = 0; this._ended = false;
       audios.push(this);
     }
     addEventListener(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); }
     _emit(ev) { (this._h[ev] || []).forEach((f) => f()); }
+    get duration() { return this._duration; }
+    get currentTime() {
+      if (this.paused || this._ended) return this._currentTime;
+      return Math.min(this._duration, this._currentTime + (now() - this._playStartedAt) / 1000);
+    }
+    set currentTime(value) {
+      this._currentTime = Math.max(0, Math.min(this._duration, Number(value) || 0));
+      this._playStartedAt = now();
+      this._ended = false;
+      this._emit('seeked');
+      this._emit('timeupdate');
+    }
+    get ended() { return this._ended; }
     // Like a browser: assigning src (or calling load()) starts loading on its own.
-    set src(v) { this._src = v; this._objectUrl = /^blob:/.test(v); log.push('src=' + v); this._startLoad(); }
+    set src(v) {
+      this._src = v; this._objectUrl = /^blob:/.test(v);
+      this._duration = this._objectUrl ? visitorDuration : defaultDuration;
+      this._currentTime = 0; this._ended = false; this.paused = true; this._readyState = 0;
+      log.push('src=' + v); this._startLoad();
+    }
     get src() { return this._src; }
     load() { log.push('load()'); this._startLoad(); }
     _startLoad() {
@@ -57,9 +87,20 @@ export function boot({ reduced = false, audioMode = 'present', autoplayBlocked =
     play() {
       log.push('play() vol=' + this.volume.toFixed(2));
       if (autoplayBlocked) return Promise.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
-      this.paused = false; return Promise.resolve();
+      if (this._ended || this._currentTime >= this._duration) this._currentTime = 0;
+      this._ended = false; this.paused = false; this._playStartedAt = now();
+      return Promise.resolve();
     }
-    pause() { if (!this.paused) log.push('pause()'); this.paused = true; }
+    pause() {
+      if (!this.paused) { this._currentTime = this.currentTime; log.push('pause()'); }
+      this.paused = true; this._playStartedAt = now();
+    }
+    // Test helpers make seeking and track-end behaviour deterministic.
+    advance(seconds) { this.currentTime = this.currentTime + seconds; }
+    finish() {
+      this._currentTime = this._duration; this.paused = true; this._ended = true;
+      this._emit('timeupdate'); this._emit('ended');
+    }
   }
   window.Audio = FakeAudio;
   window.URL.createObjectURL = () => 'blob:fake';
